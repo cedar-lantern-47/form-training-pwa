@@ -157,3 +157,54 @@ details ol { color: var(--muted); padding-left: 22px; line-height: 1.55; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* Daily routine, nutrition and progress */
+.w-dashboard { margin-bottom: 18px; }
+.w-streak { background: linear-gradient(135deg,#252d1b 0%,var(--surface) 75%); }
+.w-streak-body { display:flex; align-items:center; gap:20px; }
+.w-streak-body > div:last-child { min-width:0; }
+.w-ring { width:104px; height:104px; flex:0 0 104px; position:relative; }
+.w-ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+.w-ring span { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.w-ring b { font-size:2rem; line-height:1; letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
+.w-ring small,.w-entry small,.w-photos small,.w-food-select small { color:var(--muted); font-size:.8rem; }
+.w-bar { display:grid; gap:7px; }
+.w-bar > div:first-child,.w-entry,.w-inline,.w-food-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.w-bar span { color:var(--muted); font-size:.86rem; }
+.w-bar strong { font-size:.86rem; font-variant-numeric:tabular-nums; }
+.w-track { background:#343a30; height:7px; border-radius:20px; overflow:hidden; }
+.w-track i { display:block; height:100%; background:var(--lime); border-radius:inherit; transition:width .25s ease; }
+.w-entry { padding:11px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.w-entry > div:first-child { display:grid; gap:3px; }
+.w-entry .actions { gap:8px; }
+.w-inline { align-items:end; }
+.w-inline .field { flex:1; }
+.w-food-results { display:grid; max-height:310px; overflow:auto; gap:6px; padding:2px; }
+.w-food-row { gap:8px; }
+.w-food-select { flex:1; min-width:0; text-align:left; border:1px solid var(--line); background:var(--raised); color:var(--text); border-radius:12px; padding:10px 12px; display:grid; gap:3px; }
+.w-food-select.selected { border-color:var(--lime); }
+.w-fav { flex:0 0 44px; color:var(--muted); }
+.w-fav.is-fav { color:var(--lime); }
+.w-highlight { background:#252d1b; border:1px solid #465436; border-radius:15px; padding:14px; }
+.w-highlight p { margin:5px 0 0; }
+.w-badges { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.w-badge { border:1px solid var(--line); border-radius:15px; padding:12px 5px; display:grid; justify-items:center; gap:4px; color:var(--muted); }
+.w-badge.earned { color:var(--lime); background:#252d1b; border-color:#465436; }
+.w-badge .icon { width:25px; height:25px; }
+.w-chart { display:block; width:100%; max-height:210px; }
+.w-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:10px; }
+.w-photos > div { display:grid; gap:5px; }
+.w-photos img { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:12px; background:var(--raised); }
+details summary { cursor:pointer; color:var(--lime); min-height:40px; padding:9px 0; font-weight:650; }
+details form { margin-top:10px; }
+@media (max-width:700px) {
+  .w-streak-body { gap:13px; }
+  .w-ring { width:88px; height:88px; flex-basis:88px; }
+  .w-ring b { font-size:1.65rem; }
+  .w-inline { flex-wrap:wrap; }
+  .bottom-nav .nav-button { min-width:0; font-size:.64rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+.w-celebrate { display:flex; align-items:center; gap:10px; margin-bottom:15px; color:var(--lime); }

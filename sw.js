@@ -1,6 +1,6 @@
-const CACHE = 'form-shell-v1-20261230b';
+const CACHE = 'form-shell-v2-20261230a';
 const FILES = [
-  './', './index.html', './styles.css', './exercises.js', './app.js',
+  './', './index.html', './styles.css', './exercises.js', './wellness.js', './app.js',
   './manifest.webmanifest', './assets/hero.svg', './assets/icon-192.png',
   './assets/icon-512.png', './assets/apple-touch-icon.png'
 ];

@@ -61,11 +61,11 @@ function dayName(info) {
 }
 function kindIcon(kind) { return kind === 'strength' ? 'strength' : kind === 'cardio' ? 'cardio' : 'recovery'; }
 function uid() { return globalThis.crypto?.randomUUID?.() || `form-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
-const fresh = () => ({version:1, sessions:[], draft:null, timer:null, lastBackup:null});
+const fresh = () => ({version:1, sessions:[], draft:null, timer:null, lastBackup:null, wellness:normalizeWellness()});
 let state = fresh(), db, saveQueue = Promise.resolve();
 let view = 'today', weekOffset = 0, selectedDate = effectiveToday(), detailId = null, modalName = null;
-let toastTimeout, lastFocus, audioContext;
-const NAV = [['today','Heute','today'],['plan','Plan','plan'],['history','Verlauf','chart'],['settings','Daten','settings']];
+let toastTimeout, lastFocus, audioContext, celebration='';
+const NAV = [['today','Heute','today'],['plan','Plan','plan'],['nutrition','Essen','strength'],['progress','Fortschritt','chart'],['settings','Daten','settings']];
 
 function openDB() {
   return new Promise((resolve,reject) => {
@@ -108,7 +108,8 @@ function toast(message) {
   clearTimeout(toastTimeout); toastTimeout = setTimeout(() => el.classList.remove('visible'), 3200);
 }
 function navMarkup() {
-  return NAV.map(([id,label,ic]) => `<button class="nav-button ${view===id || (view==='session' && id==='plan') || (view==='detail' && id==='history')?'active':''}" data-action="nav" data-view="${id}" ${view===id?'aria-current="page"':''}>${icon(ic)}<span>${label}</span></button>`).join('');
+  const active=view==='session'?'plan':['detail','history','motivation'].includes(view)?'progress':view;
+  return NAV.map(([id,label,ic]) => `<button class="nav-button ${active===id?'active':''}" data-action="nav" data-view="${id}" ${active===id?'aria-current="page"':''}>${icon(ic)}<span>${label}</span></button>`).join('');
 }
 function shell(content) {
   $('#app').innerHTML = `
@@ -160,9 +161,11 @@ function renderToday() {
       <div class="hero-copy"><span class="tag">${icon(kindIcon(info.kind))} ${before?'Start am 1. Januar':finished?'Erledigt':info.kind==='strength'?'Krafttraining':info.kind==='cardio'?'Ausdauer':'Erholung'}</span>
       <h2>${esc(title)}</h2>
       <div class="hero-meta"><span>${icon('clock')}${duration}</span><span>${icon(kindIcon(info.kind))}${info.kind==='strength'?esc(FORM_PLANS[info.plan].focus):info.kind==='cardio'?'Locker bis moderat':'Sanfte Bewegung'}</span></div>
-      <button class="primary" data-action="${hasDraft?'resume':finished?'detail':'start-day'}" ${finished&&!hasDraft?`data-id="${esc(finished.id)}"`:''} data-date="${effective}">${icon(hasDraft?'repeat':finished?'check':'play')} ${hasDraft?'Training fortsetzen':finished?'Eintrag ansehen':before?'Testtraining starten':'Einheit starten'}</button>
+      ${!before&&wSick(effective)?`<button class="secondary" data-action="nav" data-view="motivation">Pause verwalten</button>`:
+      `<button class="primary" data-action="${hasDraft?'resume':finished?'detail':'start-day'}" ${finished&&!hasDraft?`data-id="${esc(finished.id)}"`:''} data-date="${effective}">${icon(hasDraft?'repeat':finished?'check':'play')} ${hasDraft?'Training fortsetzen':finished?'Eintrag ansehen':before?'Testtraining starten':'Einheit starten'}</button>`}
       </div>
     </section>
+    <div class="dashboard w-dashboard">${wStreakCard()}${wTodayFood()}</div>
     <div class="dashboard">
       <section class="card"><div class="card-heading"><h2>Trainingswoche</h2><button class="text-button" data-action="nav" data-view="plan">Plan ${icon('right')}</button></div>${rows}</section>
       <section class="card"><div class="card-heading"><h2>Dein Fortschritt</h2></div>
@@ -227,6 +230,7 @@ function makeDraft(date, preview=false) {
 function startDay(date) {
   if (!validDate(date) || !dayInfo(date) || (localDate()>=START && date>localDate())) return;
   const preview = localDate()<START;
+  if (!preview && wSick(date)) { toast('Für diesen Tag ist eine Krankheitspause eingetragen.'); return; }
   if (state.draft) {
     if (confirm('Es gibt bereits ein begonnenes Training. Möchtest du es fortsetzen?')) { view='session'; render(); }
     return;
@@ -339,14 +343,18 @@ function renderMovement(d,banner) {
 function commitDraft(complete) {
   const d=state.draft;
   if (!d) return;
+  const wasDone=!!doneOn(d.date);
   const record=structuredClone(d);
   delete record.pending; delete record.index;
   record.complete=complete; record.updated=Date.now();
   state.sessions=state.sessions.filter(s=>s.id!==record.id);
   state.sessions.push(record); state.draft=null;
   stopTimer(false); persist();
+  celebration=complete&&!record.preview&&!wasDone?(wMilestone().earned.includes(wDays().size)
+    ?'Neues Abzeichen erreicht! Deine Bewegungstage sind gespeichert.':'Einheit geschafft! Deine Bewegung ist eingetragen.'):'';
   detailId=record.id; view='detail'; render(); window.scrollTo(0,0);
-  toast(complete?'Einheit gespeichert.':'Teilweise Einheit gespeichert.');
+  const streak=wStreak();
+  toast(complete&&!record.preview?(streak>0?`Gespeichert! Deine Serie: ${streak} Tage.`:'Einheit gespeichert.'):'Eintrag gespeichert.');
 }
 
 function renderHistory() {
@@ -382,7 +390,7 @@ function pullChart(points) {
 }
 function openDetail(id) {
   if (!state.sessions.some(s=>s.id===id)) return;
-  detailId=id; view='detail'; render(); window.scrollTo(0,0);
+  celebration=''; detailId=id; view='detail'; render(); window.scrollTo(0,0);
 }
 function renderDetail() {
   const s=state.sessions.find(x=>x.id===detailId);
@@ -395,6 +403,7 @@ function renderDetail() {
     ${s.kind==='cardio'?`<div class="metric"><span class="metric-label">${esc(s.equipment)}</span><span class="metric-value">${esc(s.distance)} km</span></div>
     <div class="metric"><span class="metric-label">Durchschnittstempo</span><span class="metric-value">${(Number(s.distance)/s.minutes*60).toLocaleString('de-DE',{maximumFractionDigits:1})} km/h</span></div>`:''}`;
   shell(`${heading(`${formatDate(s.date)}${s.preview?' · Test':''}`,name)}
+    ${celebration?`<section class="w-highlight w-celebrate">${icon('trophy')} <strong>${esc(celebration)}</strong></section>`:''}
     <section class="card stack">
       <span class="pill">${s.complete?'Gespeichert':'Teilweise abgeschlossen'}</span>${content}
       ${s.notes?`<p class="subtle">${esc(s.notes)}</p>`:''}
@@ -425,18 +434,19 @@ function renderSettings() {
       <p class="subtle">Deine Trainingsdaten werden auf diesem Gerät im Web-App-Speicher abgelegt. Browser und iOS können diesen Speicher unter Umständen löschen. Sichere deine Daten regelmäßig.</p>
       <button class="secondary" data-action="storage">Speicherstatus prüfen</button>
     </section>
+    ${wReminderCard()}
     <section class="card stack"><h2>Form auf dem iPhone</h2>
       <p class="subtle">Öffne die veröffentlichte App in Safari, tippe auf Teilen und anschließend auf „Zum Home-Bildschirm“. Öffne sie einmal online, bevor du sie offline nutzt.</p>
-      <p class="subtle">Form · Etappe 1 · Version 1.0</p>
+      <p class="subtle">Form · Version 2.0</p>
     </section></div>`);
 }
 function render() {
-  ({today:renderToday, plan:renderPlan, session:renderSession, history:renderHistory, detail:renderDetail, settings:renderSettings}[view] || renderToday)();
+  ({today:renderToday, plan:renderPlan, session:renderSession, history:renderHistory, detail:renderDetail, settings:renderSettings, nutrition:renderNutrition, progress:renderProgress, motivation:renderMotivation}[view] || renderToday)();
   if (!db) showStorageWarning();
 }
 function navigate(target) {
-  if (!NAV.some(([id])=>id===target)) return;
-  view=target;
+  if (!NAV.some(([id])=>id===target) && !['history','motivation'].includes(target)) return;
+  celebration=''; view=target;
   if (target==='plan') { weekOffset=0; selectedDate=effectiveToday(); }
   render(); window.scrollTo(0,0);
 }
@@ -673,7 +683,7 @@ function normalizeState(raw) {
   if (!raw || raw.version!==1 || !Array.isArray(raw.sessions) || raw.sessions.length>10000) throw new Error('Unbekanntes Backup-Format');
   const sessions=raw.sessions.map(s=>normalizeRecord(s));
   if (new Set(sessions.map(s=>s.id)).size!==sessions.length) throw new Error('Doppelte Einträge');
-  return {version:1,sessions,draft:raw.draft?normalizeRecord(raw.draft,true):null,timer:normalizeTimer(raw.timer),
+  return {version:1,sessions,draft:raw.draft?normalizeRecord(raw.draft,true):null,timer:normalizeTimer(raw.timer),wellness:normalizeWellness(raw.wellness),
     lastBackup:typeof raw.lastBackup==='string' && !Number.isNaN(Date.parse(raw.lastBackup))?raw.lastBackup:null};
 }
 async function exportBackup() {
@@ -691,7 +701,7 @@ async function exportBackup() {
 }
 async function importBackup(file) {
   try {
-    if (!file || file.size>10*1024*1024) throw new Error('Datei fehlt oder ist größer als 10 MB.');
+    if (!file || file.size>50*1024*1024) throw new Error('Datei fehlt oder ist größer als 50 MB.');
     const parsed=JSON.parse(await file.text());
     if (parsed.format!=='form-backup' || parsed.version!==1) throw new Error('Keine unterstützte Form-Backup-Datei.');
     const imported=normalizeState(parsed.data);
