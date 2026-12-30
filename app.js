@@ -193,7 +193,7 @@ function renderPlan() {
   const info = dayInfo(selectedDate), done = doneOn(selectedDate), future = localDate()>=START && selectedDate > localDate();
   const detail = !info ? '' : `<section class="card stack section-title">
     <div><p class="eyebrow">${esc(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long'}))}</p><h2>${esc(dayName(info))}</h2></div>
-    ${info.kind==='strength'?planOverview(info.plan):`<p class="subtle">${info.kind==='cardio'?'20–30 Minuten locker bis moderat auf dem Laufband oder Rudergerät. Du solltest noch sprechen können.':'20 Minuten lockeres Gehen und sanfte Beweglichkeit für Schultern, Hüfte und Rücken.'}</p>`}
+    ${info.kind==='strength'?planOverview(info.plan):movementGuide(info.kind,20)}
     <div class="actions">${done?`<button class="primary" data-action="detail" data-id="${esc(done.id)}">Eintrag ansehen</button>`:
     future?'<p class="subtle">Diese Einheit ist für einen späteren Tag geplant.</p>':
     `<button class="primary" data-action="start-day" data-date="${selectedDate}">${icon('play')} ${localDate()<START?'Testeinheit starten':'Einheit starten'}</button>`}</div>
@@ -325,11 +325,34 @@ function renderSession() {
       <button class="text-button" data-action="discard">Entwurf verwerfen</button>
     </aside></div></div>`);
 }
+function movementGuide(kind,minutes=20) {
+  const duration=[10,20,30].includes(Number(minutes))?Number(minutes):20;
+  const warm=duration===10?2:duration===30?5:4;
+  const part=duration/5;
+  const steps=kind==='cardio'?[
+    [warm,'Locker auf dem Laufband oder Rudergerät starten.'],
+    [duration-2*warm,'Ruhig bis moderat bewegen. Du solltest noch sprechen können.'],
+    [warm,'Tempo langsam reduzieren und ruhig auslaufen oder ausrudern.']
+  ]:[
+    [part,'Locker gehen und die Atmung beruhigen.'],
+    [part,'Schultern langsam kreisen und die Arme schmerzfrei bewegen.'],
+    [part,'Hüfte sanft mobilisieren, zum Beispiel mit kontrollierten Hüftkreisen.'],
+    [part,'Rücken im Vierfüßlerstand langsam rund und lang machen.'],
+    [part,'Waden und Brust sanft dehnen. Ruhig weiteratmen.']
+  ];
+  return `<div class="stack" style="gap:8px"><p class="subtle">Vorschlag für ${duration} Minuten. Bewegungen schmerzfrei ausführen.</p>
+    ${steps.map(([min,label])=>`<div class="set-row"><span>${esc(label)}</span><strong>${min} Min.</strong></div>`).join('')}</div>`;
+}
 function renderMovement(d,banner) {
   const cardio=d.kind==='cardio', p=d.pending||{};
   shell(`${heading('Training',cardio?'Ausdauer protokollieren':'Erholung protokollieren')}
     <section class="card stack">${banner}${timerInline()}
-    <p class="subtle">${cardio?'Wähle dein Gerät und trage die tatsächliche Dauer und Distanz ein.':'Trage deine lockere Bewegung oder Mobility ein.'}</p>
+    <label class="field">Dauer-Vorschlag<select data-change="movement-duration">
+      ${[10,20,30].map(n=>`<option value="${n}" ${Number(p.minutes??d.minutes)===n?'selected':''}>${n} Min.${n===10?' · Kurzversion':''}</option>`).join('')}
+      <option value="custom" ${![10,20,30].includes(Number(p.minutes??d.minutes))?'selected':''}>Eigene Dauer</option>
+    </select></label>
+    ${movementGuide(d.kind,p.minutes??d.minutes)}
+    <p class="subtle">Trage unten die tatsächliche Dauer${cardio?' und Distanz':''} ein.</p>
     <form id="movement-form" class="stack">
       ${cardio?`<label class="field">Gerät<select name="equipment" data-pending="equipment">
         ${['Laufband','Rudergerät'].map(x=>`<option ${x===(p.equipment??d.equipment)?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
@@ -794,6 +817,12 @@ document.addEventListener('input', event=>capturePending(event.target));
 document.addEventListener('change', event=>{
   const target=event.target, change=target.dataset.change, d=state.draft;
   if (target.id==='import-file') { importBackup(target.files[0]); target.value=''; return; }
+  if (change==='movement-duration' && d && d.kind!=='strength') {
+    const n=Number(target.value);
+    if ([10,20,30].includes(n)) { d.minutes=n; d.pending={...d.pending,minutes:String(n)}; persist(); render(); }
+    else { $('#movement-form [name="minutes"]')?.focus(); }
+    return;
+  }
   if (change==='timer-mode') { changeTimerMode(target.value); return; }
   if (change==='extended') { setExtended(target.value); return; }
   if (change==='alternative' && d?.kind==='strength') {

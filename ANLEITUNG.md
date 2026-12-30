@@ -25,7 +25,7 @@ Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die 
 - Öffne „Heute“ oder „Plan“, wähle den Tag und starte die Einheit. Bei Krafttraining wählst du vor dem ersten Satz Kurzversion, Kernplan oder Zusatzübungen.
 - Öffne „Anleitung“ für die Übungsschritte. Vor dem ersten Satz kannst du eine Alternative wählen. Trage Wiederholungen oder Sekunden, Gewicht je Hantel, Bandstärke und Anstrengung ein.
 - Nach dem Speichern eines Satzes startet die Satzpause. Über das Timer-Symbol oben kannst du Dehnen, Pausen und Intervalle einstellen.
-- Bei Ausdauer wählst du Laufband oder Rudergerät und erfasst Dauer und Distanz. Das Durchschnittstempo wird berechnet. Bei Erholung erfasst du lockere Bewegung.
+- Bei Ausdauer wählst du Laufband oder Rudergerät und erfasst Dauer und Distanz. Für Ausdauer und Erholung stehen Vorschläge für 10, 20 und 30 Minuten mit einzelnen Schritten bereit. Das Durchschnittstempo wird berechnet. Bei Erholung erfasst du lockere Bewegung.
 - Beende die Einheit, damit sie für die Serie zählt. Teilweise Einheiten kannst du speichern und später bearbeiten. Gespeicherte Einheiten findest du unter „Fortschritt“ und „Trainingstagebuch“.
 - Steigere nur bei guter Technik und ausreichender Erholung. Vorschläge orientieren sich an deinen bisherigen Einträgen. Beende eine Übung bei Schmerzen.
 
