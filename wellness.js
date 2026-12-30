@@ -48,7 +48,7 @@ function normalizeWellness(raw={}) {
       id:wId(x.id),date:x.date,image:x.image}));
   const illness=wArray(raw.illness,500).filter(x=>x&&validDate(x.start)&&(!x.end||validDate(x.end)&&x.end>=x.start))
     .map(x=>({id:wId(x.id),start:x.start,end:x.end||null}));
-  return {targets,custom,meals,water,measures,photos,illness,favorites:wArray(raw.favorites,250).map(x=>wText(x,100)).filter(Boolean)};
+  return {targets,custom,meals,water,measures,photos,illness,badgeEnabled:raw.badgeEnabled===true,favorites:wArray(raw.favorites,250).map(x=>wText(x,100)).filter(Boolean)};
 }
 const W = () => state.wellness;
 let foodDate='', foodQuery='', foodGrams=100, foodChoice='', foodShowAll=false, progressMetric='weight';
@@ -258,6 +258,27 @@ function renderProgress() {
         <small>${esc(formatDate(x.date))}</small>${wButton('delete-photo','Löschen',x.id,'text-button')}</div>`).join('')}</div>
     </section></div>`);
 }
+function wBadgeAvailable() {
+  return typeof navigator.setAppBadge==='function' && typeof navigator.clearAppBadge==='function';
+}
+function wInstalled() {
+  return navigator.standalone===true || window.matchMedia?.('(display-mode: standalone)').matches===true;
+}
+async function wUpdateBadge() {
+  if (!wBadgeAvailable() || !W()?.badgeEnabled) return;
+  try {
+    const count=wStreak();
+    if (count>0) await navigator.setAppBadge(count); else await navigator.clearAppBadge();
+  } catch (_) {}
+}
+function wBadgeCard() {
+  const available=wBadgeAvailable()&&wInstalled(), enabled=W().badgeEnabled;
+  return `<section class="card stack"><h2>Serienzahl am App-Symbol</h2>
+    <p class="subtle">Optional kann iOS die Serie als Zahl am Form-Symbol anzeigen. Die Zahl wird beim Öffnen und Eintragen aktualisiert. Im Hintergrund kann sie veraltet bleiben. iOS kann für die Anzeige die Mitteilungserlaubnis verlangen. Form sendet keine Push-Mitteilungen.</p>
+    ${available?wButton(enabled?'badge-off':'badge-on',enabled?'Serienzahl ausschalten':'Serienzahl erlauben'):
+    '<p class="subtle">Diese Anzeige ist nur in einer unterstützten installierten Web-App verfügbar.</p>'}
+    </section>`;
+}
 function wReminderCard() {
   return `<section class="card stack"><h2>Kalender-Erinnerung</h2><p class="subtle">Erstelle einen kostenlosen wiederkehrenden Kalendereintrag. iOS entscheidet über die Anzeige. Nach dem Export die Datei im Kalender öffnen und den Termin hinzufügen.</p>
     <form class="stack" data-w-form="calendar">
@@ -300,7 +321,7 @@ async function wCalendar(time,repeat) {
   const url=URL.createObjectURL(file), a=document.createElement('a');a.href=url;a.download=file.name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-function wSave(message) { persist(); render(); if (message) toast(message); }
+function wSave(message) { persist(); wUpdateBadge(); render(); if (message) toast(message); }
 function wSetWater(value) {
   const ml=Math.round(clamp(value,0,15000)), row=W().water.find(x=>x.date===foodDate);
   if (row) row.ml=ml; else W().water.push({date:foodDate,ml});
@@ -308,6 +329,22 @@ function wSetWater(value) {
 document.addEventListener('click', event=>{
   const b=event.target.closest('[data-w-action]'); if (!b || b.disabled) return;
   const action=b.dataset.wAction, id=b.dataset.id;
+  if (action==='badge-on') {
+    (async()=>{
+      try {
+        if (!wBadgeAvailable() || !wInstalled()) return;
+        if (typeof Notification==='undefined') { toast('Mitteilungserlaubnis ist hier nicht verfügbar.'); return; }
+        const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+        if (permission!=='granted') { toast('Die Anzeige wurde nicht erlaubt.'); return; }
+        W().badgeEnabled=true; persist(); await wUpdateBadge(); render(); toast('Serienzahl aktiviert.');
+      } catch (_) { toast('Serienzahl ist auf diesem Gerät nicht verfügbar.'); }
+    })(); return;
+  }
+  if (action==='badge-off') {
+    W().badgeEnabled=false; persist();
+    if (wBadgeAvailable()) navigator.clearAppBadge().catch(()=>{});
+    render(); toast('Serienzahl ausgeschaltet.'); return;
+  }
   if (action==='show-all') { foodShowAll=true; $('#food-results').innerHTML=wFoodResults(); return; }
   if (action==='choose-food') {
     const f=wFoodList().find(x=>x.id===id); if (!f) return;

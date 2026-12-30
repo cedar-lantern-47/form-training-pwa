@@ -85,6 +85,7 @@ function readState() {
   });
 }
 function persist() {
+  wUpdateBadge();
   const snapshot = structuredClone(state);
   saveQueue = saveQueue.catch(() => {}).then(() => new Promise((resolve,reject) => {
     if (!db) { reject(new Error('Kein lokaler Speicher')); return; }
@@ -434,6 +435,7 @@ function renderSettings() {
       <p class="subtle">Deine Trainingsdaten werden auf diesem Gerät im Web-App-Speicher abgelegt. Browser und iOS können diesen Speicher unter Umständen löschen. Sichere deine Daten regelmäßig.</p>
       <button class="secondary" data-action="storage">Speicherstatus prüfen</button>
     </section>
+    ${wBadgeCard()}
     ${wReminderCard()}
     <section class="card stack"><h2>Form auf dem iPhone</h2>
       <p class="subtle">Öffne die veröffentlichte App in Safari, tippe auf Teilen und anschließend auf „Zum Home-Bildschirm“. Öffne sie einmal online, bevor du sie offline nutzt.</p>
@@ -813,7 +815,7 @@ document.addEventListener('keydown', event=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{
-  if (document.visibilityState==='visible') { tickTimer(); if (view==='today'||view==='plan') render(); }
+  if (document.visibilityState==='visible') { tickTimer(); wUpdateBadge(); if (view==='today'||view==='plan') render(); }
   else if (state.draft) persist();
 });
 async function initialize() {
@@ -822,7 +824,7 @@ async function initialize() {
     const saved=await readState();
     if (saved) state=normalizeState(saved);
   } catch (_) { db=null; }
-  render(); tickTimer();
+  render(); tickTimer(); wUpdateBadge();
   setInterval(tickTimer,250);
   if ('serviceWorker' in navigator && location.protocol!=='file:') {
     try { await navigator.serviceWorker.register('./sw.js'); }

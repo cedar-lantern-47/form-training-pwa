@@ -62,6 +62,7 @@ Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die 
 
 ## Grenzen
 
+- Unter „Daten“ kannst du in der installierten App die optionale Serienzahl am App-Symbol erlauben, sofern iOS sie unterstützt. Die Zahl aktualisiert sich beim Öffnen und Eintragen. iOS kann dafür eine Mitteilungserlaubnis verlangen. Form sendet keine Push-Mitteilungen.
 - Ein echtes Home-Bildschirm-Widget mit der aktuellen Serie kann eine reine Web-App auf iOS nicht bereitstellen. Die Serienkarte ist in Form verfügbar. Der Kalender kann an Bewegung erinnern und als Kalender-Widget angezeigt werden, zeigt aber keine live berechnete Serie.
 - iOS kann Web-App-Daten entfernen. Ein Backup ist deshalb wichtig. Ein Wechsel der Webadresse oder das Löschen der Web-App kann den Zugriff auf bisherige Daten beeinflussen.
 - Timer können bei gesperrtem Bildschirm oder im Hintergrund unterbrochen werden. Beim Öffnen berechnet Form die verbleibende Zeit anhand der Uhr neu. Töne sind im Hintergrund nicht garantiert.
