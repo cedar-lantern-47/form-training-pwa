@@ -61,7 +61,7 @@ function dayName(info) {
 }
 function kindIcon(kind) { return kind === 'strength' ? 'strength' : kind === 'cardio' ? 'cardio' : 'recovery'; }
 function uid() { return globalThis.crypto?.randomUUID?.() || `form-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
-const fresh = () => ({version:1, sessions:[], draft:null, timer:null, lastBackup:null, wellness:normalizeWellness()});
+const fresh = () => ({version:1, sessions:[], draft:null, timer:null, lastBackup:null, wellness:normalizeWellness(), coach:normalizeCoach()});
 let state = fresh(), db, saveQueue = Promise.resolve();
 let view = 'today', weekOffset = 0, selectedDate = effectiveToday(), detailId = null, modalName = null;
 let toastTimeout, lastFocus, audioContext, celebration='';
@@ -158,14 +158,15 @@ function renderToday() {
   const realSessions = state.sessions.filter(s=>!s.preview && s.complete).length;
   shell(`${heading(formatDate(today,{weekday:'long',day:'numeric',month:'long'}),'Heute','<p class="subtle">Dein persönliches Trainingstagebuch</p>')}
     <section class="hero">
-      <img class="hero-art" src="./assets/hero.svg" alt="">
-      <div class="hero-copy"><span class="tag">${icon(kindIcon(info.kind))} ${before?'Start am 1. Januar':finished?'Erledigt':info.kind==='strength'?'Krafttraining':info.kind==='cardio'?'Ausdauer':'Erholung'}</span>
+      <img class="hero-art" src="./assets/hero-orbit.svg" alt="">
+      <div class="hero-copy"><p class="hero-kicker">DEIN TRAININGSSTUDIO</p><span class="tag">${icon(kindIcon(info.kind))} ${before?'Start am 1. Januar':finished?'Erledigt':info.kind==='strength'?'Krafttraining':info.kind==='cardio'?'Ausdauer':'Erholung'}</span>
       <h2>${esc(title)}</h2>
       <div class="hero-meta"><span>${icon('clock')}${duration}</span><span>${icon(kindIcon(info.kind))}${info.kind==='strength'?esc(FORM_PLANS[info.plan].focus):info.kind==='cardio'?'Locker bis moderat':'Sanfte Bewegung'}</span></div>
-      ${!before&&wSick(effective)?`<button class="secondary" data-action="nav" data-view="motivation">Pause verwalten</button>`:
+      ${!before&&coachReadiness(effective)==='pain'?'<button class="secondary" data-action="nav" data-view="coach">Tagesform verwalten</button>':!before&&wSick(effective)?`<button class="secondary" data-action="nav" data-view="motivation">Pause verwalten</button>`:
       `<button class="primary" data-action="${hasDraft?'resume':finished?'detail':'start-day'}" ${finished&&!hasDraft?`data-id="${esc(finished.id)}"`:''} data-date="${effective}">${icon(hasDraft?'repeat':finished?'check':'play')} ${hasDraft?'Training fortsetzen':finished?'Eintrag ansehen':before?'Testtraining starten':'Einheit starten'}</button>`}
       </div>
     </section>
+    ${coachCard()}
     <div class="dashboard w-dashboard">${wStreakCard()}${wTodayFood()}</div>
     <div class="dashboard">
       <section class="card"><div class="card-heading"><h2>Trainingswoche</h2><button class="text-button" data-action="nav" data-view="plan">Plan ${icon('right')}</button></div>${rows}</section>
@@ -204,14 +205,26 @@ function renderPlan() {
     <button class="icon-button" data-action="week-next" aria-label="Nächste Woche" ${weekOffset>=52?'disabled':''}>${icon('right')}</button></div></div>
     <div class="plan-list">${rows}</div>${detail}`);
 }
+function warmupGuide() {
+  return `<details class="warmup-guide"><summary>Aufwärmen · 4 Minuten</summary>
+    <ol><li>2 Minuten locker gehen oder auf der Stelle marschieren.</li>
+    <li>1 Minute Schultern und Arme sanft kreisen.</li>
+    <li>1 Minute leichte Kniebeugen und eine leichte Variante der ersten Übung.</li></ol>
+    <button class="secondary" data-action="warmup-timer">${icon('timer')} 4-Minuten-Timer</button>
+    <p class="subtle">Alle Bewegungen ruhig und schmerzfrei ausführen.</p></details>`;
+}
 function planOverview(plan) {
   const p = FORM_PLANS[plan];
-  return `<p class="subtle">4 Min. aufwärmen, dann den Kernplan. Bei mehr Zeit kannst du die Zusatzübungen wählen.</p>
+  const items=coachPrescription(plan,false,true,selectedDate);
+  const coreCount=CP()?coachPlanItems(plan,false,false).length:p.core.length;
+  return `<p class="subtle">Mit 4 Minuten Aufwärmen beginnen. Zusätze sind optional.</p>
+    ${warmupGuide()}
     <div class="stack" style="gap:6px">
-    ${[...p.core,...p.extra].map(([id,sets],i) => {
+    ${items.map(({id,setsTarget:sets},i) => {
       const ex=FORM_EXERCISES[id];
-      return `<div class="set-row"><span>${esc(ex.name)} ${i>=p.core.length?'<span class="pill">Optional</span>':''}</span>
-      <span class="subtle">${sets} × ${ex.target.join('–')}${ex.mode==='seconds'?' s':''}</span></div>`;
+      return `<div class="set-row"><span>${esc(ex.name)} ${i>=coreCount?'<span class="pill">Optional</span>':''}</span>
+      <span class="subtle">${sets} × ${ex.target.join('–')}${ex.mode==='seconds'?' s':''}</span></div>
+      <details class="plan-illustration"><summary>Bewegung ansehen</summary>${moveIllustration(id)}</details>`;
     }).join('')}</div>`;
 }
 function plannedItems(plan, short=false, extended=false) {
@@ -224,13 +237,21 @@ function makeDraft(date, preview=false) {
   if (!info) return null;
   const base = {id:uid(),date:preview?localDate():date,preview,kind:info.kind,plan:info.plan||null,complete:false,notes:'',pending:{}};
   if (info.kind==='strength') {
-    Object.assign(base,{short:false,extended:false,index:0,items:plannedItems(info.plan).map(([id,n])=>({id,baseId:id,setsTarget:n,sets:[]}))});
-  } else Object.assign(base,{minutes:info.kind==='cardio'?20:20,distance:'',equipment:'Laufband'});
+    const extended=!!CP() && CP().minutes===30 && coachReadiness(date)!=='tired';
+    const short=coachReadiness(date)==='tired';
+    const items=coachPrescription(info.plan,short,extended,date).map(x=>({...x,sets:[]}));
+    Object.assign(base,{short,extended:!short&&extended,index:0,items});
+    if (CP()) { base.prescription=coachStoredPrescription(items); base.planVersion=3; base.bodyWeight=coachBodyWeight(); }
+  } else {
+    const p=CP(), equipment=p&&!p.gear.treadmill?(p.gear.rower?'Rudergerät':'Gehen/Laufen'):'Laufband';
+    Object.assign(base,{minutes:coachReadiness(date)==='tired'?10:p?.minutes===30?30:20,distance:'',equipment});
+  }
   return base;
 }
 function startDay(date) {
   if (!validDate(date) || !dayInfo(date) || (localDate()>=START && date>localDate())) return;
   const preview = localDate()<START;
+  if (!preview && coachReadiness(date)==='pain') { toast('Bei Schmerzen heute kein belastendes Training starten.'); return; }
   if (!preview && wSick(date)) { toast('Für diesen Tag ist eine Krankheitspause eingetragen.'); return; }
   if (state.draft) {
     if (confirm('Es gibt bereits ein begonnenes Training. Möchtest du es fortsetzen?')) { view='session'; render(); }
@@ -251,6 +272,7 @@ function latestExercise(id, excludeId) {
   return null;
 }
 function suggestion(item, draft) {
+  if (CP()) return coachSuggestion(item,draft);
   const ex=FORM_EXERCISES[item.id], prior=latestExercise(item.id,draft.id);
   const result={value:ex.target[0],load:'',band:'',effort:'unknown',message:'Starte am unteren Ende des Bereichs und lasse etwa 2 Wiederholungen in Reserve.'};
   if (!prior) return result;
@@ -282,19 +304,22 @@ function renderSession() {
   const item=d.items[d.index], ex=FORM_EXERCISES[item.id], rec=suggestion(item,d), pending=d.pending || {};
   const value=pending.value ?? rec.value, load=pending.load ?? rec.load, band=pending.band ?? rec.band, effort=pending.effort ?? rec.effort;
   const finished=item.sets.length>=item.setsTarget;
-  const opts=[item.baseId,...FORM_EXERCISES[item.baseId].alternatives];
+  const opts=[...new Set([item.baseId,...FORM_EXERCISES[item.baseId].alternatives,item.id])]
+    .filter(id=>id===item.id||coachCanUse(id));
   const count=d.items.filter(i=>i.sets.length>=i.setsTarget).length;
   const panel=`<section class="card stack">
     <div><p class="exercise-number">Übung ${d.index+1} von ${d.items.length}</p>
     <h2 class="exercise-title">${esc(ex.name)}</h2>
     <p class="subtle">${item.setsTarget} Sätze · ${ex.target.join('–')} ${ex.mode==='seconds'?'Sekunden':'Wiederholungen'}${ex.unilateral?' je Seite':''} · ${ex.rest} s Pause</p></div>
     ${timerInline()}
-    <details><summary>Anleitung</summary><ol>${ex.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
+    ${moveIllustration(item.id)}
+    <details open><summary>Anleitung</summary><ol>${ex.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
     <label class="field">Übung oder Alternative
       <select data-change="alternative" ${item.sets.length?'disabled':''}>
       ${opts.map(id=>`<option value="${id}" ${id===item.id?'selected':''}>${esc(FORM_EXERCISES[id].name)}</option>`).join('')}</select>
     </label>
     <div class="notice">${esc(rec.message)}</div>
+    ${coachLoadContext(item.id)?`<p class="subtle">${esc(coachLoadContext(item.id))}</p>`:''}
     ${item.sets.map((s,i)=>`<div class="set-row"><span>Satz ${i+1} · ${s.value} ${ex.mode==='seconds'?'s':'Wdh.'}${s.load?' · '+esc(s.load)+' kg':''}${s.band?' · '+esc(s.band):''}</span>
       <button class="text-button" data-action="remove-set" data-index="${i}">Entfernen</button></div>`).join('')}
     ${finished?`<div class="actions"><span class="pill">${icon('check')} Übung abgeschlossen</span>
@@ -303,7 +328,7 @@ function renderSession() {
       <h3>Satz ${item.sets.length+1} eintragen</h3>
       <label class="field">${ex.mode==='seconds'?'Dauer in Sekunden':'Wiederholungen'}<input name="value" data-pending="value" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${esc(value)}"></label>
       <div class="grid-two">
-      <label class="field">Hantelgewicht je Hantel (kg)<input name="load" data-pending="load" type="number" inputmode="decimal" min="0" max="500" step="0.1" value="${esc(load)}" placeholder="Optional"></label>
+      <label class="field">${item.id==='pull'?'Zusatzgewicht (kg)':'Hantelgewicht je Hantel (kg)'}<input name="load" data-pending="load" type="number" inputmode="decimal" min="0" max="500" step="0.1" value="${esc(load)}" placeholder="Optional"></label>
       <label class="field">Bandstärke<input name="band" data-pending="band" maxlength="40" value="${esc(band)}" placeholder="Optional"></label></div>
       <label class="field">Wie schwer war der Satz?
       <select name="effort" data-pending="effort">
@@ -319,7 +344,8 @@ function renderSession() {
       <div class="exercise-list">${d.items.map((it,i)=>`<button class="exercise-link ${i===d.index?'active':''}" data-action="exercise" data-index="${i}">
         <span class="index-badge ${it.sets.length>=it.setsTarget?'done':''}">${it.sets.length>=it.setsTarget?'✓':i+1}</span>${esc(FORM_EXERCISES[it.id].name)}</button>`).join('')}</div>
       ${!d.items.some(i=>i.sets.length)?`<label class="field">Umfang<select data-change="extended"><option value="short" ${d.short?'selected':''}>Kurzversion · 10–15 Min.</option><option value="core" ${!d.short&&!d.extended?'selected':''}>Kernplan · 20 Min.</option><option value="extended" ${d.extended?'selected':''}>Mit Zusatz · 30 Min.</option></select></label>`:''}
-      <p class="subtle">Vorher 4 Minuten locker aufwärmen. Bei Schmerzen die Übung beenden.</p>
+      ${warmupGuide()}
+      <p class="subtle">Bei Schmerzen die Übung beenden.</p>
       <div class="actions"><button class="secondary" data-action="finish-strength">Einheit beenden</button>
       <button class="text-button" data-action="leave-session">Später fortsetzen</button></div>
       <button class="text-button" data-action="discard">Entwurf verwerfen</button>
@@ -355,7 +381,7 @@ function renderMovement(d,banner) {
     <p class="subtle">Trage unten die tatsächliche Dauer${cardio?' und Distanz':''} ein.</p>
     <form id="movement-form" class="stack">
       ${cardio?`<label class="field">Gerät<select name="equipment" data-pending="equipment">
-        ${['Laufband','Rudergerät'].map(x=>`<option ${x===(p.equipment??d.equipment)?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
+        ${['Laufband','Rudergerät','Gehen/Laufen'].map(x=>`<option ${x===(p.equipment??d.equipment)?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
       <label class="field">Dauer in Minuten<input type="number" name="minutes" data-pending="minutes" min="1" max="1440" step="1" required value="${esc(p.minutes??d.minutes)}"></label>
       ${cardio?`<label class="field">Distanz in km<input type="number" name="distance" data-pending="distance" min="0.01" max="1000" step="0.01" inputmode="decimal" required value="${esc(p.distance??d.distance)}"></label>`:''}
       <label class="field">Notiz (optional)<textarea name="notes" data-pending="notes" maxlength="500">${esc(p.notes??d.notes)}</textarea></label>
@@ -458,19 +484,21 @@ function renderSettings() {
       <p class="subtle">Deine Trainingsdaten werden auf diesem Gerät im Web-App-Speicher abgelegt. Browser und iOS können diesen Speicher unter Umständen löschen. Sichere deine Daten regelmäßig.</p>
       <button class="secondary" data-action="storage">Speicherstatus prüfen</button>
     </section>
+    <section class="card stack"><h2>Form Coach</h2><p class="subtle">Trainingsprofil und Tagesform verwalten.</p>
+      <button class="secondary" data-action="nav" data-view="coach">Profil öffnen</button></section>
     ${wBadgeCard()}
     ${wReminderCard()}
     <section class="card stack"><h2>Form auf dem iPhone</h2>
       <p class="subtle">Öffne die veröffentlichte App in Safari, tippe auf Teilen und anschließend auf „Zum Home-Bildschirm“. Öffne sie einmal online, bevor du sie offline nutzt.</p>
-      <p class="subtle">Form · Version 2.0</p>
+      <p class="subtle">Form · Version 3.0</p>
     </section></div>`);
 }
 function render() {
-  ({today:renderToday, plan:renderPlan, session:renderSession, history:renderHistory, detail:renderDetail, settings:renderSettings, nutrition:renderNutrition, progress:renderProgress, motivation:renderMotivation}[view] || renderToday)();
+  ({today:renderToday, plan:renderPlan, session:renderSession, history:renderHistory, detail:renderDetail, settings:renderSettings, nutrition:renderNutrition, progress:renderProgress, motivation:renderMotivation, coach:renderCoach}[view] || renderToday)();
   if (!db) showStorageWarning();
 }
 function navigate(target) {
-  if (!NAV.some(([id])=>id===target) && !['history','motivation'].includes(target)) return;
+  if (!NAV.some(([id])=>id===target) && !['history','motivation','coach'].includes(target)) return;
   celebration=''; view=target;
   if (target==='plan') { weekOffset=0; selectedDate=effectiveToday(); }
   render(); window.scrollTo(0,0);
@@ -478,6 +506,8 @@ function navigate(target) {
 function saveSet(form) {
   const d=state.draft;
   if (!d || d.kind!=='strength') return;
+  if (d.items.some(i=>i.sets.some(s=>s.effort==='pain'))) { toast('Einheit bei Schmerzen beenden und teilweise speichern.'); return; }
+  if (!d.preview && coachReadiness(d.date)==='pain') { toast('Bei Schmerzen die Belastung beenden.'); return; }
   const item=d.items[d.index], data=new FormData(form);
   if (item.sets.length>=item.setsTarget) return;
   const value=Number(data.get('value')), load=String(data.get('load')||''), band=String(data.get('band')||'').trim(), effort=String(data.get('effort'));
@@ -519,7 +549,9 @@ function setExtended(mode) {
   const d=state.draft;
   if (!d || d.kind!=='strength' || d.items.some(i=>i.sets.length)) return;
   d.short=mode==='short'; d.extended=mode==='extended'; d.index=0; d.pending={};
-  d.items=plannedItems(d.plan,d.short,d.extended).map(([id,n])=>({id,baseId:id,setsTarget:n,sets:[]}));
+  d.items=coachPrescription(d.plan,d.short,d.extended,d.date).map(x=>({...x,sets:[]}));
+  if (CP()) { d.prescription=coachStoredPrescription(d.items); d.planVersion=3; d.bodyWeight=coachBodyWeight(); }
+  else { delete d.prescription; delete d.planVersion; }
   persist(); render();
 }
 
@@ -667,7 +699,13 @@ function normalizeRecord(raw, draft=false) {
   if (r.kind==='strength') {
     if (!Object.hasOwn(FORM_PLANS,raw.plan)) throw new Error('Ungültiger Trainingsplan');
     r.plan=raw.plan; r.short=raw.short===true; r.extended=!r.short && raw.extended===true;
-    const expected=plannedItems(r.plan,r.short,r.extended);
+    const original=raw.planVersion===3?coachPlanItems(r.plan,r.short,r.extended):plannedItems(r.plan,r.short,r.extended);
+    if (raw.planVersion===3) {
+      r.planVersion=3;
+      if (Number(raw.bodyWeight)>=35 && Number(raw.bodyWeight)<=250) r.bodyWeight=Number(raw.bodyWeight);
+    }
+    const expected=raw.prescription?coachRestorePrescription(raw.prescription,original):original;
+    if (raw.prescription) r.prescription=expected;
     if (!Array.isArray(raw.items) || raw.items.length!==expected.length) throw new Error('Ungültige Übungsliste');
     r.items=raw.items.map((it,i)=>{
       const [baseId,setsTarget]=expected[i], allowed=[baseId,...FORM_EXERCISES[baseId].alternatives];
@@ -683,7 +721,7 @@ function normalizeRecord(raw, draft=false) {
     const minutes=Number(raw.minutes);
     if (!Number.isInteger(minutes)||minutes<1||minutes>1440) throw new Error('Ungültige Dauer');
     r.minutes=minutes; r.distance=String(raw.distance||'');
-    r.equipment=raw.equipment==='Rudergerät'?'Rudergerät':'Laufband';
+    r.equipment=['Laufband','Rudergerät','Gehen/Laufen'].includes(raw.equipment)?raw.equipment:'Laufband';
     if (r.kind==='cardio' && !draft && (!(Number(r.distance)>0)||Number(r.distance)>1000)) throw new Error('Ungültige Distanz');
   }
   if (draft) {
@@ -708,7 +746,7 @@ function normalizeState(raw) {
   if (!raw || raw.version!==1 || !Array.isArray(raw.sessions) || raw.sessions.length>10000) throw new Error('Unbekanntes Backup-Format');
   const sessions=raw.sessions.map(s=>normalizeRecord(s));
   if (new Set(sessions.map(s=>s.id)).size!==sessions.length) throw new Error('Doppelte Einträge');
-  return {version:1,sessions,draft:raw.draft?normalizeRecord(raw.draft,true):null,timer:normalizeTimer(raw.timer),wellness:normalizeWellness(raw.wellness),
+  return {version:1,sessions,draft:raw.draft?normalizeRecord(raw.draft,true):null,timer:normalizeTimer(raw.timer),wellness:normalizeWellness(raw.wellness),coach:normalizeCoach(raw.coach),
     lastBackup:typeof raw.lastBackup==='string' && !Number.isNaN(Date.parse(raw.lastBackup))?raw.lastBackup:null};
 }
 async function exportBackup() {
@@ -790,6 +828,7 @@ document.addEventListener('click', event => {
     }
     return;
   }
+  if (action==='warmup-timer') { startTimer('Aufwärmen',240); return; }
   if (action==='timer-open') { openTimer(); return; }
   if (action==='modal-close') { closeModal(); return; }
   if (action==='timer-toggle') { toggleTimer(); return; }

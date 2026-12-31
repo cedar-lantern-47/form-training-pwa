@@ -1,7 +1,7 @@
-const CACHE = 'form-shell-v2-20261230c';
+const CACHE = 'form-shell-v3-20261231b';
 const FILES = [
-  './', './index.html', './styles.css', './exercises.js', './wellness.js', './app.js',
-  './manifest.webmanifest', './assets/hero.svg', './assets/icon-192.png',
+  './', './index.html', './styles.css', './studio.css', './exercises.js', './wellness.js', './moves.js', './coach.js', './app.js',
+  './manifest.webmanifest', './assets/hero.svg', './assets/hero-orbit.svg', './assets/icon-192.png',
   './assets/icon-512.png', './assets/apple-touch-icon.png'
 ];
 self.addEventListener('install', event => {

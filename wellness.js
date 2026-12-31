@@ -224,7 +224,7 @@ function renderProgress() {
   }
   const bests=Object.entries(records).map(([id,r])=>`<div class="w-entry"><strong>${esc(FORM_EXERCISES[id]?.name||id)}</strong>
     <span>${r.value} ${FORM_EXERCISES[id]?.mode==='seconds'?'s':'Wdh.'}${r.load?' · '+wFmt(r.load,1)+' kg':''}</span></div>`).join('');
-  const cardio=['Laufband','Rudergerät'].map(eq=>{
+  const cardio=['Laufband','Rudergerät','Gehen/Laufen'].map(eq=>{
     const a=real.filter(s=>s.kind==='cardio'&&s.equipment===eq);
     const speed=Math.max(0,...a.map(s=>Number(s.distance)/s.minutes*60));
     const distance=Math.max(0,...a.map(s=>Number(s.distance)));

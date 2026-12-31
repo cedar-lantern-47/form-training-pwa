@@ -95,3 +95,26 @@ const FORM_PLANS = {
   B: {name: 'Ganzkörper B', focus: 'Rücken · Brust · Rumpf', core: [['row',2],['floor',2],['hinge',2],['deadBug',2]], extra: [['lunge',2]]},
   C: {name: 'Ganzkörper C', focus: 'Oberkörper · Beine · Bauch', core: [['pull',2],['floor',2],['squat',2],['reverse',2]], extra: [['lateral',2],['row',2]]}
 };
+
+Object.assign(FORM_EXERCISES,{
+  proneW:{name:'W-Heben in Bauchlage',mode:'reps',target:[8,12],rest:60,
+    steps:['Lege dich auf den Bauch, die Stirn bleibt nahe am Boden. Beuge die Arme zu einem W.',
+      'Hebe Hände und Ellenbogen wenige Zentimeter an und ziehe die Schulterblätter sanft zusammen.',
+      'Senke langsam ab. Halte den Nacken lang und vermeide ein Hohlkreuz.'],alternatives:['row','bandRow']},
+  wallPush:{name:'Wand-Liegestütz',mode:'reps',target:[8,15],rest:60,
+    steps:['Stelle dich vor eine stabile Wand und setze die Hände etwa auf Schulterhöhe auf.',
+      'Beuge die Ellenbogen und führe den Körper als Einheit zur Wand.',
+      'Drücke dich kontrolliert zurück. Ein kleinerer Abstand macht die Übung leichter.'],alternatives:['push','incline']},
+  bandLateral:{name:'Seitheben mit Band',mode:'reps',target:[10,15],rest:60,equipment:'band',
+    steps:['Stelle dich mittig auf ein geeignetes Band und halte die Enden seitlich.',
+      'Hebe die Arme mit leicht gebeugten Ellenbogen kontrolliert bis etwa Schulterhöhe.',
+      'Senke langsam ab. Wähle einen Widerstand, bei dem du nicht schwingen musst.'],alternatives:['lateral','shoulder','wallPush']},
+  pike:{name:'Pike-Liegestütz',mode:'reps',target:[6,10],rest:90,
+    steps:['Stütze Hände und Füße auf und schiebe die Hüfte nach oben.',
+      'Beuge die Ellenbogen und senke den Kopf kontrolliert in Richtung Boden.',
+      'Drücke dich zurück. Halte den Bewegungsweg schmerzfrei.'],alternatives:['wallPush','shoulder']}
+});
+for (const [id,extra] of Object.entries({
+  pull:['proneW'],row:['proneW'],bandPull:['proneW'],bandRow:['proneW'],
+  shoulder:['wallPush','pike'],lateral:['wallPush','bandLateral'],bandShoulder:['wallPush']
+})) FORM_EXERCISES[id].alternatives.push(...extra);

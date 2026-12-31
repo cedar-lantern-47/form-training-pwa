@@ -1,11 +1,25 @@
-# Form · Anleitung
+# Form Studio · Anleitung
 
 Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die App-Dateien liegen auf dem Webserver. Deine Einträge werden im lokalen Speicher der Web-App abgelegt. Es gibt keinen Form-Login und keine Verbindung zu Fitness- oder Ernährungsdiensten.
+
+## Neu in Form Studio
+
+Form passt Übungen und Umfang lokal an dein Profil, dein Equipment, deine Tagesform und deine protokollierten Sätze an. Das ist eine regelbasierte Trainingsplanung. Es werden keine Trainingsdaten an einen Coach-Dienst gesendet.
+
+1. Öffne „Heute“ und tippe bei „Form Coach“ auf „Profil einrichten“.
+2. Trage Alter, Größe und Gewicht ein. Wähle 20, 25 oder 30 Minuten und schätze deine Klimmzüge und Liegestütze. Ein Maximaltest ist nicht nötig.
+3. Markiere das tatsächlich verfügbare Equipment. Aktiviere den Band-Anker nur bei einem geeigneten, stabilen Befestigungspunkt.
+4. Gib optional das sichere maximale Gewicht je Hantel ein. Falls du die Hantelstufen nicht kennst, lass das Maximum frei. Speichere das Profil.
+5. Tippe auf „Gut“, „Müde“ oder „Schmerzen“, um deine Tagesform einzutragen. Bei Müdigkeit wird der Kraftplan kürzer. Bei Schmerzen pausierst du die Belastung und klärst anhaltende oder starke Beschwerden medizinisch ab.
+6. Öffne im Plan „Bewegung ansehen“ oder starte eine Einheit. Die Skizzen zeigen zwei Positionen. Die schriftlichen Hinweise erklären die Bewegung. Über „Aufwärmen“ kannst du den Vier-Minuten-Timer starten.
+7. Erfasse Wiederholungen, Last, Bandstärke und die geschätzte Reserve. Nach zwei passenden Einheiten mit Reserve kann Form die nächste Hantelstufe vorschlagen. Prüfe jeden Vorschlag anhand deiner Technik und der verfügbaren Gewichte.
+
+Größe hilft bei der Ausführung und der Wahl eines stabilen Bewegungsumfangs. Das letzte eingetragene Körpergewicht fließt bei Klimmzügen und bei relativen Laständerungen ein. Aus Größe und Gewicht allein lässt sich kein verlässliches Trainingsgewicht bestimmen. Bei fehlenden Leistungsdaten startet Form konservativ. Die Illustrationen sind schematische Bewegungsskizzen.
 
 ## Auf dem iPhone installieren
 
 1. Öffne Safari und gehe zu https://cedar-lantern-47.github.io/form-training-pwa/ .
-2. Prüfe, ob die Startseite „Heute“ mit den Bereichen „Plan“, „Essen“, „Fortschritt“ und „Daten“ erscheint.
+2. Prüfe, ob die Startseite „Heute“ mit „Form Coach“ sowie „Plan“, „Essen“, „Fortschritt“ und „Daten“ erscheint.
 3. Tippe auf das Teilen-Symbol. Falls es nicht sichtbar ist, öffne das Seitenmenü und dann „Teilen“.
 4. Tippe auf „Zum Home-Bildschirm“. Falls der Punkt fehlt, scrolle nach unten, tippe auf „Aktionen bearbeiten“ und aktiviere ihn.
 5. Lass „Form“ als Namen stehen. Falls „Als Web-App öffnen“ angeboten wird, lass es eingeschaltet. Tippe auf „Hinzufügen“.
@@ -23,7 +37,7 @@ Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die 
 - Der Plan beginnt am 1. Januar 2027 und wiederholt drei Krafttage, zwei Ausdauertage und zwei Tage aktive Erholung. Die Trainingswoche läuft von Freitag bis Donnerstag.
 - Vor dem Start kannst du Testeinheiten ausprobieren. Sie zählen nicht zur Serie oder zu den Bestleistungen.
 - Öffne „Heute“ oder „Plan“, wähle den Tag und starte die Einheit. Bei Krafttraining wählst du vor dem ersten Satz Kurzversion, Kernplan oder Zusatzübungen.
-- Öffne „Anleitung“ für die Übungsschritte. Vor dem ersten Satz kannst du eine Alternative wählen. Trage Wiederholungen oder Sekunden, Gewicht je Hantel, Bandstärke und Anstrengung ein.
+- Öffne „Anleitung“ für die Übungsschritte. Die Bewegungsskizze wird direkt bei der Übung angezeigt. Vor dem ersten Satz kannst du eine Alternative wählen. Trage Wiederholungen oder Sekunden, Gewicht je Hantel, Bandstärke und Anstrengung ein.
 - Nach dem Speichern eines Satzes startet die Satzpause. Über das Timer-Symbol oben kannst du Dehnen, Pausen und Intervalle einstellen.
 - Bei Ausdauer wählst du Laufband oder Rudergerät und erfasst Dauer und Distanz. Für Ausdauer und Erholung stehen Vorschläge für 10, 20 und 30 Minuten mit einzelnen Schritten bereit. Das Durchschnittstempo wird berechnet. Bei Erholung erfasst du lockere Bewegung.
 - Beende die Einheit, damit sie für die Serie zählt. Teilweise Einheiten kannst du speichern und später bearbeiten. Gespeicherte Einheiten findest du unter „Fortschritt“ und „Trainingstagebuch“.
@@ -67,6 +81,7 @@ Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die 
 - iOS kann Web-App-Daten entfernen. Ein Backup ist deshalb wichtig. Ein Wechsel der Webadresse oder das Löschen der Web-App kann den Zugriff auf bisherige Daten beeinflussen.
 - Timer können bei gesperrtem Bildschirm oder im Hintergrund unterbrochen werden. Beim Öffnen berechnet Form die verbleibende Zeit anhand der Uhr neu. Töne sind im Hintergrund nicht garantiert.
 - Form synchronisiert nicht mit Apple Health und lädt keine automatischen Trainingsdaten von Geräten.
+- Die neue Version nutzt dieselbe Webadresse und denselben lokalen Speicher. Exportiere vor dem Wechsel ein Backup. Öffne Form online, warte auf das Laden und schließe und öffne die App bei Bedarf erneut. Prüfe danach, ob „Form Coach“ erscheint.
 - Die Web-App ist lokal im Browser geprüft. Installation und Offline-Verhalten müssen einmal auf deinem tatsächlichen iPhone geprüft werden.
 
 ## Quellen zur Orientierung
@@ -74,3 +89,5 @@ Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die 
 - Apple, Web-App zum Home-Bildschirm hinzufügen https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27
 - Apple, WidgetKit https://developer.apple.com/documentation/widgetkit
 - NIH, Protein bei sportlicher Aktivität https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/
+
+- ACSM, Krafttraining und Trainingsplanung https://acsm.org/resistance-training-guidelines-update-2026/
