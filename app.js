@@ -194,7 +194,7 @@ function renderPlan() {
   const info = dayInfo(selectedDate), done = doneOn(selectedDate), future = localDate()>=START && selectedDate > localDate();
   const detail = !info ? '' : `<section class="card stack section-title">
     <div><p class="eyebrow">${esc(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long'}))}</p><h2>${esc(dayName(info))}</h2></div>
-    ${info.kind==='strength'?planOverview(info.plan):movementGuide(info.kind,20)}
+    ${info.kind==='strength'?planOverview(info.plan):movementGuide(info.kind,info.kind==='cardio'?coachCardioPlan(selectedDate).minutes:20)}
     <div class="actions">${done?`<button class="primary" data-action="detail" data-id="${esc(done.id)}">Eintrag ansehen</button>`:
     future?'<p class="subtle">Diese Einheit ist für einen späteren Tag geplant.</p>':
     `<button class="primary" data-action="start-day" data-date="${selectedDate}">${icon('play')} ${localDate()<START?'Testeinheit starten':'Einheit starten'}</button>`}</div>
@@ -243,8 +243,8 @@ function makeDraft(date, preview=false) {
     Object.assign(base,{short,extended:!short&&extended,index:0,items});
     if (CP()) { base.prescription=coachStoredPrescription(items); base.planVersion=3; base.bodyWeight=coachBodyWeight(); }
   } else {
-    const p=CP(), equipment=p&&!p.gear.treadmill?(p.gear.rower?'Rudergerät':'Gehen/Laufen'):'Laufband';
-    Object.assign(base,{minutes:coachReadiness(date)==='tired'?10:p?.minutes===30?30:20,distance:'',equipment});
+    const cardio=coachCardioPlan(date);
+    Object.assign(base,{minutes:coachReadiness(date)==='tired'?10:info.kind==='cardio'?cardio.minutes:20,distance:'',equipment:cardio.equipment});
   }
   return base;
 }
@@ -352,11 +352,11 @@ function renderSession() {
     </aside></div></div>`);
 }
 function movementGuide(kind,minutes=20) {
-  const duration=[10,20,30].includes(Number(minutes))?Number(minutes):20;
-  const warm=duration===10?2:duration===30?5:4;
+  const duration=Math.max(1,Math.min(1440,Math.round(Number(minutes)||20)));
+  const warm=Math.min(Math.floor(duration/3),duration<=10?2:duration>=30?5:4);
   const part=duration/5;
   const steps=kind==='cardio'?[
-    [warm,'Locker auf dem Laufband oder Rudergerät starten.'],
+    [warm,'Locker gehen, laufen oder rudern starten.'],
     [duration-2*warm,'Ruhig bis moderat bewegen. Du solltest noch sprechen können.'],
     [warm,'Tempo langsam reduzieren und ruhig auslaufen oder ausrudern.']
   ]:[
@@ -374,9 +374,10 @@ function renderMovement(d,banner) {
   shell(`${heading('Training',cardio?'Ausdauer protokollieren':'Erholung protokollieren')}
     <section class="card stack">${banner}${timerInline()}
     <label class="field">Dauer-Vorschlag<select data-change="movement-duration">
-      ${[10,20,30].map(n=>`<option value="${n}" ${Number(p.minutes??d.minutes)===n?'selected':''}>${n} Min.${n===10?' · Kurzversion':''}</option>`).join('')}
-      <option value="custom" ${![10,20,30].includes(Number(p.minutes??d.minutes))?'selected':''}>Eigene Dauer</option>
+      ${[10,15,20,25,30].map(n=>`<option value="${n}" ${Number(p.minutes??d.minutes)===n?'selected':''}>${n} Min.${n===10?' · Kurzversion':''}</option>`).join('')}
+      <option value="custom" ${![10,15,20,25,30].includes(Number(p.minutes??d.minutes))?'selected':''}>Eigene Dauer</option>
     </select></label>
+    ${cardio&&CP()?`<p class="notice">${esc(coachCardioPlan(d.date).message)}</p>`:''}
     ${movementGuide(d.kind,p.minutes??d.minutes)}
     <p class="subtle">Trage unten die tatsächliche Dauer${cardio?' und Distanz':''} ein.</p>
     <form id="movement-form" class="stack">
@@ -384,6 +385,8 @@ function renderMovement(d,banner) {
         ${['Laufband','Rudergerät','Gehen/Laufen'].map(x=>`<option ${x===(p.equipment??d.equipment)?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
       <label class="field">Dauer in Minuten<input type="number" name="minutes" data-pending="minutes" min="1" max="1440" step="1" required value="${esc(p.minutes??d.minutes)}"></label>
       ${cardio?`<label class="field">Distanz in km<input type="number" name="distance" data-pending="distance" min="0.01" max="1000" step="0.01" inputmode="decimal" required value="${esc(p.distance??d.distance)}"></label>`:''}
+      ${cardio?`<label class="field">Wie anstrengend war es?<select name="movementEffort" data-pending="movementEffort">
+        ${[['unknown','Nicht bewertet'],['easy','Locker'],['moderate','Mittel'],['hard','Anstrengend']].map(([v,l])=>`<option value="${v}" ${v===(p.movementEffort??d.movementEffort??'unknown')?'selected':''}>${l}</option>`).join('')}</select></label>`:''}
       <label class="field">Notiz (optional)<textarea name="notes" data-pending="notes" maxlength="500">${esc(p.notes??d.notes)}</textarea></label>
       <button class="primary" type="submit">${icon('check')} Einheit speichern</button>
     </form>
@@ -542,7 +545,8 @@ function saveMovement(form) {
   const distance=String(data.get('distance')||'');
   if (!Number.isInteger(minutes)||minutes<1||minutes>1440) return;
   if (d.kind==='cardio' && (!(Number(distance)>0)||Number(distance)>1000)) return;
-  Object.assign(d,{minutes,distance,equipment:String(data.get('equipment')||'Laufband'),notes:String(data.get('notes')||'')});
+  Object.assign(d,{minutes,distance,equipment:String(data.get('equipment')||'Laufband'),notes:String(data.get('notes')||''),
+    movementEffort:['easy','moderate','hard'].includes(data.get('movementEffort'))?data.get('movementEffort'):'unknown'});
   commitDraft(true);
 }
 function setExtended(mode) {
@@ -721,13 +725,14 @@ function normalizeRecord(raw, draft=false) {
     const minutes=Number(raw.minutes);
     if (!Number.isInteger(minutes)||minutes<1||minutes>1440) throw new Error('Ungültige Dauer');
     r.minutes=minutes; r.distance=String(raw.distance||'');
+    r.movementEffort=['easy','moderate','hard'].includes(raw.movementEffort)?raw.movementEffort:'unknown';
     r.equipment=['Laufband','Rudergerät','Gehen/Laufen'].includes(raw.equipment)?raw.equipment:'Laufband';
     if (r.kind==='cardio' && !draft && (!(Number(r.distance)>0)||Number(r.distance)>1000)) throw new Error('Ungültige Distanz');
   }
   if (draft) {
     r.index=r.kind==='strength'?clamp(Math.trunc(Number(raw.index)||0),0,r.items.length-1):0;
     r.pending={};
-    const keys=['value','load','band','effort','minutes','distance','equipment','notes'];
+    const keys=['value','load','band','effort','minutes','distance','equipment','notes','movementEffort'];
     for (const k of keys) if (raw.pending && ['string','number'].includes(typeof raw.pending[k])) r.pending[k]=String(raw.pending[k]).slice(0,500);
   }
   return r;
@@ -858,7 +863,7 @@ document.addEventListener('change', event=>{
   if (target.id==='import-file') { importBackup(target.files[0]); target.value=''; return; }
   if (change==='movement-duration' && d && d.kind!=='strength') {
     const n=Number(target.value);
-    if ([10,20,30].includes(n)) { d.minutes=n; d.pending={...d.pending,minutes:String(n)}; persist(); render(); }
+    if ([10,15,20,25,30].includes(n)) { d.minutes=n; d.pending={...d.pending,minutes:String(n)}; persist(); render(); }
     else { $('#movement-form [name="minutes"]')?.focus(); }
     return;
   }

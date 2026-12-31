@@ -12,7 +12,7 @@ const FORM_EXERCISES = {
   push: {
     name: 'Liegestütze', mode: 'reps', target: [8, 15], rest: 90,
     steps: ['Stütze die Hände etwas breiter als die Schultern auf und halte den Körper gerade.', 'Senke die Brust kontrolliert ab, die Ellenbogen zeigen leicht nach hinten.', 'Drücke dich ohne Hohlkreuz wieder hoch.'],
-    alternatives: ['floor', 'incline']
+    alternatives: ['floor', 'incline', 'wallPush']
   },
   incline: {
     name: 'Erhöhte Liegestütze', mode: 'reps', target: [8, 15], rest: 90,
@@ -116,5 +116,5 @@ Object.assign(FORM_EXERCISES,{
 });
 for (const [id,extra] of Object.entries({
   pull:['proneW'],row:['proneW'],bandPull:['proneW'],bandRow:['proneW'],
-  shoulder:['wallPush','pike'],lateral:['wallPush','bandLateral'],bandShoulder:['wallPush']
+  floor:['wallPush'],shoulder:['wallPush','pike'],lateral:['wallPush','bandLateral'],bandShoulder:['wallPush']
 })) FORM_EXERCISES[id].alternatives.push(...extra);

@@ -12,7 +12,7 @@ Form passt Übungen und Umfang lokal an dein Profil, dein Equipment, deine Tages
 4. Gib optional das sichere maximale Gewicht je Hantel ein. Falls du die Hantelstufen nicht kennst, lass das Maximum frei. Speichere das Profil.
 5. Tippe auf „Gut“, „Müde“ oder „Schmerzen“, um deine Tagesform einzutragen. Bei Müdigkeit wird der Kraftplan kürzer. Bei Schmerzen pausierst du die Belastung und klärst anhaltende oder starke Beschwerden medizinisch ab.
 6. Öffne im Plan „Bewegung ansehen“ oder starte eine Einheit. Die Skizzen zeigen zwei Positionen. Die schriftlichen Hinweise erklären die Bewegung. Über „Aufwärmen“ kannst du den Vier-Minuten-Timer starten.
-7. Erfasse Wiederholungen, Last, Bandstärke und die geschätzte Reserve. Nach zwei passenden Einheiten mit Reserve kann Form die nächste Hantelstufe vorschlagen. Prüfe jeden Vorschlag anhand deiner Technik und der verfügbaren Gewichte.
+7. Erfasse Wiederholungen, Last, Bandstärke und die geschätzte Reserve. Nach zwei passenden Einheiten mit Reserve kann Form die nächste Hantelstufe vorschlagen. Prüfe jeden Vorschlag anhand deiner Technik und der verfügbaren Gewichte. Bei Ausdauer kannst du die Anstrengung angeben. Nach zwei lockeren Einheiten kann Form innerhalb deiner Zeitgrenze fünf zusätzliche Minuten vorschlagen. Nach einer anstrengenden Einheit wird ein kürzerer Einstieg vorgeschlagen.
 
 Größe hilft bei der Ausführung und der Wahl eines stabilen Bewegungsumfangs. Das letzte eingetragene Körpergewicht fließt bei Klimmzügen und bei relativen Laständerungen ein. Aus Größe und Gewicht allein lässt sich kein verlässliches Trainingsgewicht bestimmen. Bei fehlenden Leistungsdaten startet Form konservativ. Die Illustrationen sind schematische Bewegungsskizzen.
 

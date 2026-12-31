@@ -1,4 +1,4 @@
-const CACHE = 'form-shell-v3-20261231b';
+const CACHE = 'form-shell-v3-20261231c';
 const FILES = [
   './', './index.html', './styles.css', './studio.css', './exercises.js', './wellness.js', './moves.js', './coach.js', './app.js',
   './manifest.webmanifest', './assets/hero.svg', './assets/hero-orbit.svg', './assets/icon-192.png',

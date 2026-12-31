@@ -33,7 +33,7 @@ function coachPick(base,p=CP()) {
     pull:g.bar&&(p.pullMax===null||p.pullMax>=4)?['pull',...(band?['bandPull']:[]),...(g.dumbbells?['row']:[]) ]:
       [...(band?['bandPull']:[]),...(g.dumbbells?['row']:[]),'proneW'],
     row:g.dumbbells?['row',...(band?['bandRow']:[])]:[...(band?['bandRow']:[]),'proneW'],
-    floor:g.dumbbells?['floor']:['push'],
+    floor:g.dumbbells?['floor']:(p.pushMax!==null&&p.pushMax<4?['wallPush']:p.pushMax!==null&&p.pushMax<8?['incline']:['push']),
     squat:g.dumbbells?['squat']:['bodySquat'],
     hinge:g.dumbbells?['hinge']:['bridge'],
     shoulder:g.dumbbells?['shoulder']:g.bands?['bandShoulder']:['wallPush'],
@@ -41,7 +41,7 @@ function coachPick(base,p=CP()) {
     bandPull:band?['bandPull']:g.bar?['pull']:g.dumbbells?['row']:['proneW'],
     bandRow:band?['bandRow']:g.dumbbells?['row']:['proneW'],
     bandShoulder:g.bands?['bandShoulder']:g.dumbbells?['shoulder']:['wallPush'],
-    lunge:['lunge'],push:['push'],incline:['incline'],plank:['plank'],deadBug:['deadBug'],
+    lunge:['lunge'],push:p.pushMax!==null&&p.pushMax<4?['wallPush']:p.pushMax!==null&&p.pushMax<8?['incline']:['push'],incline:['incline'],plank:['plank'],deadBug:['deadBug'],
     reverse:['reverse'],bridge:['bridge'],bodySquat:['bodySquat'],proneW:['proneW'],wallPush:['wallPush'],pike:['pike']
   };
   return (choices[base]||[base])[0];
@@ -98,6 +98,23 @@ function coachPrescription(plan,short=false,extended=false,date=localDate()) {
     if (ready==='tired') setsTarget=Math.min(setsTarget,2);
     return {baseId,id,setsTarget};
   });
+}
+function coachCardioPlan(date=localDate()) {
+  const p=CP(), ready=coachReadiness(date);
+  let equipment=p&&!p.gear.treadmill?(p.gear.rower?'Rudergerät':'Gehen/Laufen'):'Laufband';
+  if (!p) return {minutes:20,equipment,message:''};
+  const all=state.sessions.filter(s=>!s.preview&&s.complete&&s.kind==='cardio'&&s.date<date)
+    .sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated);
+  const allowed=['Gehen/Laufen',...(p.gear.treadmill?['Laufband']:[]),...(p.gear.rower?['Rudergerät']:[])];
+  if (all[0]&&allowed.includes(all[0].equipment)) equipment=all[0].equipment;
+  if (ready==='tired') return {minutes:10,equipment,message:'Heute locker bewegen oder pausieren.'};
+  const history=all.filter(s=>s.equipment===equipment), last=history[0];
+  const base=last?Math.min(p.minutes,Math.max(10,last.minutes)):Math.min(20,p.minutes);
+  if (last?.movementEffort==='hard')
+    return {minutes:Math.max(10,base-5),equipment,message:'Zuletzt anstrengend. Heute kürzer und locker beginnen.'};
+  if (history.length>=2&&history.slice(0,2).every(s=>s.movementEffort==='easy'&&s.minutes===base)&&base<p.minutes)
+    return {minutes:Math.min(p.minutes,base+5),equipment,message:'Zwei lockere Einheiten zuletzt. Bei guter Erholung kannst du bis zu 5 Minuten ergänzen.'};
+  return {minutes:base,equipment,message:last?'Orientierung an deiner letzten Einheit. Tempo so wählen, dass du noch sprechen kannst.':'Beginne locker. Du solltest währenddessen noch sprechen können.'};
 }
 function coachStoredPrescription(items) { return items.map(x=>[x.baseId,x.setsTarget]); }
 function coachRestorePrescription(raw,expected) {
