@@ -2,6 +2,16 @@
 
 Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die App-Dateien liegen auf dem Webserver. Deine Einträge werden im lokalen Speicher der Web-App abgelegt. Es gibt keinen Form-Login und keine Verbindung zu Fitness- oder Ernährungsdiensten.
 
+## Neu in Form 5
+
+1. Öffne „Heute“ und tippe bei „Form Coach“ auf „Profil einrichten“ oder „Profil und Anpassung“.
+2. Trage deine Werte ein, wähle deine verfügbare Zeit und markiere dein Equipment. Speichere das Profil. Form öffnet den aktualisierten Wochenplan.
+3. Tippe unter „Plan“ auf einen beliebigen Tag. Die Tagesansicht zeigt die geplanten Übungen, Satz- und Wiederholungszahlen, Pausen und einen Startvorschlag. Öffne „Ausführung und Alternativen“ für Skizzen und Schritte.
+4. An Erholungstagen sind Mobilität und drei Minuten Dehnen eingeplant. Bei Kraft- und Ausdauertagen kannst du die optionale Dehnroutine öffnen. Der Timer startet über die jeweilige Schaltfläche.
+5. Mit „Zurück zum Wochenplan“ kommst du zur gleichen Woche zurück. Bereits gespeicherte Einheiten und begonnene Entwürfe bleiben erhalten.
+
+Die Übungsauswahl berücksichtigt Equipment und gemerkte Alternativen. Zeit, Erfahrung, Tagesform und bisherige Leistungen beeinflussen Umfang und Vorschläge. Körpergewicht und Veränderungen fließen bei Klimmzügen und der Belastungseinschätzung ein. Die Größe dient als Orientierung für die Ausführung. Ein passendes Hantelgewicht lässt sich aus Größe und Gewicht allein nicht berechnen. Ernährungsziele stellst du unter „Essen“ separat ein.
+
 ## Neu in Form 4
 
 - Unter „Plan“ kannst du zwei noch freie Tage derselben Trainingswoche tauschen. Bereits eingetragene Tage und laufende Einheiten bleiben unverändert. Achte auf Erholung zwischen Krafttagen.

@@ -110,7 +110,7 @@ function toast(message) {
   clearTimeout(toastTimeout); toastTimeout = setTimeout(() => el.classList.remove('visible'), 3200);
 }
 function navMarkup() {
-  const active=view==='session'?'plan':['detail','history','motivation'].includes(view)?'progress':view;
+  const active=['session','plan-detail'].includes(view)?'plan':['detail','history','motivation'].includes(view)?'progress':view;
   return NAV.map(([id,label,ic]) => `<button class="nav-button ${active===id?'active':''}" data-action="nav" data-view="${id}" ${active===id?'aria-current="page"':''}>${icon(ic)}<span>${label}</span></button>`).join('');
 }
 function shell(content) {
@@ -188,23 +188,40 @@ function renderPlan() {
     if (!info) return '';
     return `<button class="plan-item ${selectedDate===d?'selected':''}" data-action="select-day" data-date="${d}">
       ${dayBox(d)}<span class="row-copy"><span class="row-title">${esc(dayName(info))}</span>
-      <span class="row-sub" style="display:block">${done?'Erledigt':info.kind==='strength'?'20–30 Min. · '+esc(FORM_PLANS[info.plan].focus):info.kind==='cardio'?'20–30 Min.':'20 Min.'}</span></span>
-      <span class="row-icon ${done?'done':''}">${icon(done?'check':kindIcon(info.kind))}</span>
+      <span class="row-sub" style="display:block">${done?'Erledigt':info.kind==='strength'?(coachReadiness(d)==='tired'?'Kurzversion':(CP()?.minutes||20)+' Min.')+' · '+esc(FORM_PLANS[info.plan].focus):info.kind==='cardio'?coachCardioPlan(d).minutes+' Min. · Ausdauer':(coachReadiness(d)==='tired'?10:20)+' Min. · Mobility & Dehnen'}</span></span>
+      <span class="row-icon ${done?'done':''}">${icon(done?'check':kindIcon(info.kind))}</span><span class="plan-chevron">${icon('right')}</span>
     </button>`;
   }).join('');
-  const info = dayInfo(selectedDate), done = doneOn(selectedDate), future = localDate()>=START && selectedDate > localDate();
-  const detail = !info ? '' : `<section class="card stack section-title">
-    <div><p class="eyebrow">${esc(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long'}))}</p><h2>${esc(dayName(info))}</h2></div>
-    ${info.kind==='strength'?planOverview(info.plan):movementGuide(info.kind,info.kind==='cardio'?coachCardioPlan(selectedDate).minutes:20)}
-    <div class="actions">${done?`<button class="primary" data-action="detail" data-id="${esc(done.id)}">Eintrag ansehen</button>`:
-    future?'<p class="subtle">Diese Einheit ist für einen späteren Tag geplant.</p>':
-    `<button class="primary" data-action="start-day" data-date="${selectedDate}">${icon('play')} ${localDate()<START?'Testeinheit starten':'Einheit starten'}</button>`}</div>
-  </section>`;
   shell(`${heading('Dein Trainingsrhythmus','Wochenplan')}
     <div class="card-heading"><h2>${esc(formatDate(start,{day:'numeric',month:'short'}))} – ${esc(formatDate(end,{day:'numeric',month:'short',year:'numeric'}))}</h2>
     <div class="week-controls"><button class="icon-button" data-action="week-prev" aria-label="Vorherige Woche" ${weekOffset<=0?'disabled':''}>${icon('left')}</button>
     <button class="icon-button" data-action="week-next" aria-label="Nächste Woche" ${weekOffset>=52?'disabled':''}>${icon('right')}</button></div></div>
-    <div class="plan-list">${rows}</div>${detail}${studioSwapCard(selectedDate)}`);
+    <p class="subtle plan-hint">Tippe auf einen Tag, um Übungen, Pausen und Dehnen zu öffnen.</p>
+    ${!CP()?`<section class="coach-panel"><h2>Training personalisieren</h2><p class="subtle">Mit deinem Profil passt Form Übungen und Umfang an.</p><button class="text-button" data-action="nav" data-view="coach">Profil einrichten ${icon('right')}</button></section>`:''}
+    <div class="plan-list">${rows}</div>`);
+}
+function renderPlanDay() {
+  const info=dayInfo(selectedDate), done=doneOn(selectedDate);
+  if (!info) { view='plan'; renderPlan(); return; }
+  const future=localDate()>=START && selectedDate>localDate();
+  const cardio=info.kind==='cardio'?coachCardioPlan(selectedDate):null;
+  const minutes=cardio?cardio.minutes:coachReadiness(selectedDate)==='tired'?10:20;
+  const blocked=coachReadiness(selectedDate)==='pain'||wSick(selectedDate);
+  shell(`<button class="text-button plan-back" data-action="plan-back">${icon('left')} Zurück zum Wochenplan</button>
+    ${heading(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long'}),dayName(info))}
+    <section class="card stack plan-day-card">
+      <div class="plan-day-meta"><span class="pill">${icon(kindIcon(info.kind))} ${info.kind==='strength'?'Kraft':info.kind==='cardio'?'Ausdauer':'Mobilität & Dehnen'}</span>
+      <span class="pill">${icon('clock')} ${info.kind==='strength'?(coachReadiness(selectedDate)==='tired'?'10–15':(CP()?.minutes||20)):minutes} Min. geplant</span></div>
+      ${info.kind==='strength'?planOverview(info.plan,selectedDate):`
+        ${cardio?`<p class="subtle">Gerät · ${esc(cardio.equipment)}</p>${cardio.message?`<p class="notice">${esc(cardio.message)}</p>`:''}`:''}
+        ${movementGuide(info.kind,minutes)}`}
+      ${stretchGuide(info.kind==='recovery')}
+      ${!CP()?`<button class="text-button" data-action="nav" data-view="coach">Profil für persönliche Vorschläge einrichten ${icon('right')}</button>`:''}
+      <div class="actions">${done?`<button class="primary" data-action="detail" data-id="${esc(done.id)}">Eintrag ansehen</button>`:
+      future?'<p class="subtle">Diese Einheit ist für einen späteren Tag geplant.</p>':
+      blocked&&localDate()>=START?'<p class="notice">Heute ist eine Pause eingetragen oder du hast Schmerzen angegeben.</p>':
+      `<button class="primary" data-action="start-day" data-date="${selectedDate}">${icon('play')} ${localDate()<START?'Testeinheit starten':'Einheit starten'}</button>`}</div>
+    </section>${studioSwapCard(selectedDate)}`);
 }
 function warmupGuide() {
   return `<details class="warmup-guide"><summary>Aufwärmen · 4 Minuten</summary>
@@ -214,19 +231,32 @@ function warmupGuide() {
     <button class="secondary" data-action="warmup-timer">${icon('timer')} 4-Minuten-Timer</button>
     <p class="subtle">Alle Bewegungen ruhig und schmerzfrei ausführen.</p></details>`;
 }
-function planOverview(plan) {
-  const p = FORM_PLANS[plan];
-  const items=coachPrescription(plan,false,true,selectedDate);
-  const coreCount=CP()?coachPlanItems(plan,false,false).length:p.core.length;
-  return `<p class="subtle">Mit 4 Minuten Aufwärmen beginnen. Zusätze sind optional.</p>
-    ${warmupGuide()}
-    <div class="stack" style="gap:6px">
-    ${items.map(({id,setsTarget:sets},i) => {
-      const ex=FORM_EXERCISES[id];
-      return `<div class="set-row"><span>${esc(ex.name)} ${i>=coreCount?'<span class="pill">Optional</span>':''}</span>
-      <span class="subtle">${sets} × ${ex.target.join('–')}${ex.mode==='seconds'?' s':''}</span></div>
-      <details class="plan-illustration"><summary>Bewegung ansehen</summary>${moveIllustration(id)}</details>`;
+function plannedStrengthOptions(plan,date) {
+  const short=coachReadiness(date)==='tired';
+  const extended=!short && !!CP() && CP().minutes===30;
+  return {short,extended,items:coachPrescription(plan,short,extended,date)};
+}
+function planOverview(plan,date) {
+  const {items,short,extended}=plannedStrengthOptions(plan,date);
+  return `<p class="subtle">${short?'Heute ist wegen deiner Tagesform die Kurzversion geplant.':extended?'Der Plan enthält eine Zusatzübung.':'Arbeite die Übungen der Reihe nach durch.'} Wähle eine Belastung mit etwa zwei sauberen Wiederholungen Reserve.</p>
+    ${warmupGuide()}<h2>Deine Übungen</h2>
+    <div class="plan-exercises">${items.map(({id,baseId,setsTarget:sets},i) => {
+      const ex=FORM_EXERCISES[id], alternatives=[...new Set([baseId,...FORM_EXERCISES[baseId].alternatives])].filter(x=>x!==id&&coachCanUse(x));
+      const rec=CP()?suggestion({id,baseId,setsTarget:sets,sets:[]},{id:'plan-preview'}):null;
+      return `<article class="plan-exercise"><div class="plan-exercise-head"><span class="index-badge">${i+1}</span><div><h3>${esc(ex.name)}</h3>
+        <p class="subtle">${sets} Sätze · ${ex.target.join('–')} ${ex.mode==='seconds'?'Sek.':'Wdh.'}${ex.unilateral?' je Seite':''} · ${ex.rest} s Pause</p></div></div>
+        ${rec?`<p class="plan-start-tip">Startvorschlag · ${rec.value} ${ex.mode==='seconds'?'Sek.':'Wdh.'}${rec.load?' · '+esc(rec.load)+' kg':''}${rec.band?' · '+esc(rec.band):''}</p>`:''}
+        <details class="plan-illustration" ${i===0?'open':''}><summary>Ausführung und Alternativen</summary>${moveIllustration(id)}
+        <ol>${ex.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+        ${alternatives.length?`<p class="subtle">Alternativen im Training · ${alternatives.map(x=>esc(FORM_EXERCISES[x].name)).join(', ')}</p>`:''}</details></article>`;
     }).join('')}</div>`;
+}
+function stretchGuide(recovery=false) {
+  return `<details class="warmup-guide stretch-guide"><summary>${recovery?'Dehnen in der Erholung':'Dehnen nach dem Training'} · 3 Minuten${recovery?' innerhalb der Einheit':' optional'}</summary>
+    <ol><li>Wade an einer Wand sanft dehnen · 30 Sekunden je Seite.</li><li>Brust mit einem Arm an einer Türöffnung sanft öffnen · 30 Sekunden je Seite.</li>
+    <li>Hüftbeuger im stabilen Ausfallschritt sanft dehnen · 30 Sekunden je Seite.</li></ol>
+    <p class="subtle">Ruhig atmen, nicht federn und bei Schmerzen aufhören.</p>
+    <button class="secondary" data-action="stretch-timer">${icon('timer')} 3-Minuten-Timer</button></details>`;
 }
 function plannedItems(plan, short=false, extended=false) {
   const p=FORM_PLANS[plan];
@@ -238,9 +268,8 @@ function makeDraft(date, preview=false) {
   if (!info) return null;
   const base = {id:uid(),date:preview?localDate():date,preview,kind:info.kind,plan:info.plan||null,complete:false,notes:'',pending:{}};
   if (info.kind==='strength') {
-    const extended=!!CP() && CP().minutes===30 && coachReadiness(date)!=='tired';
-    const short=coachReadiness(date)==='tired';
-    const items=coachPrescription(info.plan,short,extended,date).map(x=>({...x,sets:[]}));
+    const options=plannedStrengthOptions(info.plan,date), {short,extended}=options;
+    const items=options.items.map(x=>({...x,sets:[]}));
     Object.assign(base,{short,extended:!short&&extended,index:0,items});
     if (CP()) { base.prescription=coachStoredPrescription(items); base.planVersion=3; base.bodyWeight=coachBodyWeight(); }
   } else {
@@ -351,6 +380,7 @@ function renderSession() {
         <span class="index-badge ${it.sets.length>=it.setsTarget?'done':''}">${it.sets.length>=it.setsTarget?'✓':i+1}</span>${esc(FORM_EXERCISES[it.id].name)}</button>`).join('')}</div>
       ${!d.items.some(i=>i.sets.length)?`<label class="field">Umfang<select data-change="extended"><option value="short" ${d.short?'selected':''}>Kurzversion · 10–15 Min.</option><option value="core" ${!d.short&&!d.extended?'selected':''}>Kernplan · 20 Min.</option><option value="extended" ${d.extended?'selected':''}>Mit Zusatz · 30 Min.</option></select></label>`:''}
       ${warmupGuide()}
+      ${stretchGuide()}
       <label class="field">Gesamte Einheit anstrengend? (optional)
         <select data-change="session-effort"><option value="">Nicht bewertet</option>
           ${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${d.sessionEffort===n?'selected':''}>${n} / 10${n===1?' · sehr leicht':n===10?' · maximal':''}</option>`).join('')}
@@ -364,20 +394,22 @@ function renderSession() {
 function movementGuide(kind,minutes=20) {
   const duration=Math.max(1,Math.min(1440,Math.round(Number(minutes)||20)));
   const warm=Math.min(Math.floor(duration/3),duration<=10?2:duration>=30?5:4);
-  const part=duration/5;
+  const stretch=Math.min(3,Math.max(1,Math.floor(duration/3)));
+  const remaining=duration-stretch;
+  const parts=Array.from({length:4},(_,i)=>Math.floor(remaining/4)+(i<remaining%4?1:0));
   const steps=kind==='cardio'?[
     [warm,'Locker gehen, laufen oder rudern starten.'],
     [duration-2*warm,'Ruhig bis moderat bewegen. Du solltest noch sprechen können.'],
     [warm,'Tempo langsam reduzieren und ruhig auslaufen oder ausrudern.']
   ]:[
-    [part,'Locker gehen und die Atmung beruhigen.'],
-    [part,'Schultern langsam kreisen und die Arme schmerzfrei bewegen.'],
-    [part,'Hüfte sanft mobilisieren, zum Beispiel mit kontrollierten Hüftkreisen.'],
-    [part,'Rücken im Vierfüßlerstand langsam rund und lang machen.'],
-    [part,'Waden und Brust sanft dehnen. Ruhig weiteratmen.']
+    [parts[0],'Locker gehen und die Atmung beruhigen.'],
+    [parts[1],'Schultern langsam kreisen und die Arme schmerzfrei bewegen.'],
+    [parts[2],'Hüfte sanft mobilisieren, zum Beispiel mit kontrollierten Hüftkreisen.'],
+    [parts[3],'Rücken im Vierfüßlerstand langsam rund und lang machen.'],
+    [stretch,'Waden, Brust und Hüftbeuger sanft dehnen. Die Dehnanleitung unten nutzen.']
   ];
   return `<div class="stack" style="gap:8px"><p class="subtle">Vorschlag für ${duration} Minuten. Bewegungen schmerzfrei ausführen.</p>
-    ${steps.map(([min,label])=>`<div class="set-row"><span>${esc(label)}</span><strong>${min} Min.</strong></div>`).join('')}</div>`;
+    ${steps.filter(([min])=>min>0).map(([min,label])=>`<div class="set-row"><span>${esc(label)}</span><strong>${min} Min.</strong></div>`).join('')}</div>`;
 }
 function renderMovement(d,banner) {
   const cardio=d.kind==='cardio', p=d.pending||{};
@@ -389,6 +421,7 @@ function renderMovement(d,banner) {
     </select></label>
     ${cardio&&CP()?`<p class="notice">${esc(coachCardioPlan(d.date).message)}</p>`:''}
     ${movementGuide(d.kind,p.minutes??d.minutes)}
+    ${stretchGuide(!cardio)}
     <p class="subtle">Trage unten die tatsächliche Dauer${cardio?' und Distanz':''} ein.</p>
     <form id="movement-form" class="stack">
       ${cardio?`<label class="field">Gerät<select name="equipment" data-pending="equipment">
@@ -504,11 +537,11 @@ function renderSettings() {
     ${wReminderCard()}
     <section class="card stack"><h2>Form auf dem iPhone</h2>
       <p class="subtle">Öffne die veröffentlichte App in Safari, tippe auf Teilen und anschließend auf „Zum Home-Bildschirm“. Öffne sie einmal online, bevor du sie offline nutzt.</p>
-      <p class="subtle">Form · Version 4.0</p>
+      <p class="subtle">Form · Version 5.0</p>
     </section></div>`);
 }
 function render() {
-  ({today:renderToday, plan:renderPlan, session:renderSession, history:renderHistory, detail:renderDetail, settings:renderSettings, nutrition:renderNutrition, progress:renderProgress, motivation:renderMotivation, coach:renderCoach}[view] || renderToday)();
+  ({today:renderToday, plan:renderPlan, 'plan-detail':renderPlanDay, session:renderSession, history:renderHistory, detail:renderDetail, settings:renderSettings, nutrition:renderNutrition, progress:renderProgress, motivation:renderMotivation, coach:renderCoach}[view] || renderToday)();
   if (!db) showStorageWarning();
 }
 function navigate(target) {
@@ -813,7 +846,11 @@ document.addEventListener('click', event => {
   if (action==='nav') { navigate(button.dataset.view); return; }
   if (action==='start-day') { startDay(button.dataset.date); return; }
   if (action==='resume') { if (d) { view='session'; render(); window.scrollTo(0,0); } return; }
-  if (action==='select-day') { selectedDate=button.dataset.date; renderPlan(); return; }
+  if (action==='select-day') {
+    if (!validDate(button.dataset.date) || !dayInfo(button.dataset.date)) return;
+    selectedDate=button.dataset.date; view='plan-detail'; render(); window.scrollTo(0,0); return;
+  }
+  if (action==='plan-back') { view='plan'; render(); window.scrollTo(0,0); return; }
   if (action==='week-prev' || action==='week-next') {
     weekOffset=clamp(weekOffset+(action==='week-next'?1:-1),0,52);
     selectedDate=addDays(cycleStart(effectiveToday()),weekOffset*7);
@@ -850,6 +887,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (action==='warmup-timer') { startTimer('Aufwärmen',240); return; }
+  if (action==='stretch-timer') { startTimer('Dehnen',180); return; }
   if (action==='timer-open') { openTimer(); return; }
   if (action==='modal-close') { closeModal(); return; }
   if (action==='timer-toggle') { toggleTimer(); return; }

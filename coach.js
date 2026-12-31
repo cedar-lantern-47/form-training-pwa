@@ -258,6 +258,7 @@ function renderCoach() {
     <section class="card stack"><h2>So passt Form an</h2>
       <p class="subtle">Die drei Krafttage bleiben über die Woche verteilt. Rücken, Brust und Schultern erhalten gezielte Übungen, Beine und Rumpf bleiben dabei. Form wählt verfügbare Übungen, begrenzt den Einstieg und schlägt Steigerungen anhand deiner Sätze und Reserve vor. Bei Müdigkeit bleibt der Umfang kleiner. Nach einer Schmerzmeldung kann Form eine verfügbare Alternative wählen. Anhaltende Beschwerden fachlich abklären.</p>
       <p class="subtle">Dein letztes eingetragenes Körpergewicht wird für Klimmzüge und relative Belastungsänderungen berücksichtigt. Größe dient als Orientierung für die Übungsausführung. Daraus allein lassen sich keine sicheren Hantelgewichte oder die richtige Bewegungstiefe ableiten. Passe Bewegungsumfang und Last an deine Technik an.</p>
+      <p class="subtle">Änderungen wirken auf neue Einheiten und den Wochenplan. Gespeicherte Einheiten und ein bereits begonnener Entwurf bleiben erhalten. Ernährungsziele stellst du unter „Essen“ separat ein.</p>
       ${p?`<div class="w-highlight"><strong>Dein Profil</strong><p>${esc(coachReason())}</p></div>`:''}
       <button class="secondary" data-action="nav" data-view="plan">Zum Wochenplan</button>
     </section>
@@ -282,5 +283,5 @@ document.addEventListener('submit',event=>{
     level:val('level'),pullMax:num('pullMax'),pushMax:num('pushMax'),maxLoad:num('maxLoad'),loadStep:num('loadStep'),gear};
   const clean=normalizeCoach({profile:candidate}).profile;
   if (!clean || (gear.anchor&&!gear.bands)) { toast('Bitte prüfe deine Angaben und das Equipment.'); return; }
-  state.coach.profile=clean; persist(); navigate('today'); toast('Trainingsprofil gespeichert.');
+  state.coach.profile=clean; persist(); navigate('plan'); toast('Trainingsprofil gespeichert.');
 });

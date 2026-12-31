@@ -112,3 +112,25 @@ input,select,textarea { background:#111d21; border-color:#34464a; }
 .studio-volume-row span,.studio-volume-row small { color:var(--muted); font-size:.8rem; }
 .studio-previous { padding:13px 15px; border:1px solid #40534b; border-radius:14px; background:#1b2c28; display:grid; gap:4px; }
 .studio-previous .text-button { justify-self:start; }
+
+.plan-hint { margin: 0 0 12px; }
+.plan-chevron { color: var(--lime); display: grid; place-items: center; flex: none; }
+.plan-back { margin-bottom: 12px; }
+.plan-day-card { max-width: 780px; }
+.plan-day-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-day-meta .icon { width: 15px; height: 15px; }
+.plan-exercises { display: grid; gap: 12px; }
+.plan-exercise { border: 1px solid var(--line); border-radius: 17px; padding: 14px; background: #142126; display: grid; gap: 10px; }
+.plan-exercise-head { display: flex; gap: 11px; align-items: flex-start; }
+.plan-exercise-head h3 { margin: 0 0 3px; }
+.plan-exercise-head .index-badge { background: #263a2a; color: var(--lime); }
+.plan-start-tip { color: var(--lime); font-size: .82rem; font-weight: 650; }
+.plan-illustration summary, .stretch-guide summary { cursor: pointer; min-height: 34px; padding: 5px 0; }
+.plan-illustration summary { color: #d5e7db; font-size: .88rem; font-weight: 650; }
+.plan-illustration ol { padding-left: 22px; color: var(--muted); line-height: 1.55; }
+.plan-illustration .move-figure { margin-top: 8px; }
+@media (max-width: 480px) {
+  .plan-item { gap: 9px; padding: 12px; }
+  .plan-item .row-icon { width: 29px; height: 29px; }
+  .plan-exercise { padding: 11px; }
+}
