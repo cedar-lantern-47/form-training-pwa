@@ -900,7 +900,7 @@ async function initialize() {
   render(); tickTimer(); wUpdateBadge();
   setInterval(tickTimer,250);
   if ('serviceWorker' in navigator && location.protocol!=='file:') {
-    try { await navigator.serviceWorker.register('./sw.js'); }
+    try { const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}); registration.update().catch(()=>{}); }
     catch (_) { toast('Offline-Modus konnte noch nicht eingerichtet werden. Bitte online neu öffnen.'); }
   }
 }
