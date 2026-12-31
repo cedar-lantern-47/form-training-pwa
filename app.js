@@ -44,14 +44,15 @@ function formatDate(s, options = {day:'numeric', month:'long', year:'numeric'}) 
 }
 function validDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && localDate(dateObj(s)) === s; }
 function effectiveToday() { return localDate() < START ? START : localDate(); }
-function dayInfo(s) {
+function dayInfo(s,schedule=state.schedule) {
   const n = dayDiff(s, START);
   if (n < 0) return null;
   const types = [
     {kind:'strength', plan:'A'}, {kind:'cardio'}, {kind:'recovery'},
     {kind:'strength', plan:'B'}, {kind:'cardio'}, {kind:'strength', plan:'C'}, {kind:'recovery'}
   ];
-  return types[n % 7];
+  const index=n%7, order=schedule?.[cycleStart(s)];
+  return types[order?.[index]??index];
 }
 function cycleStart(s) { return addDays(START, Math.floor(Math.max(0,dayDiff(s,START))/7)*7); }
 function dayName(info) {
@@ -61,7 +62,7 @@ function dayName(info) {
 }
 function kindIcon(kind) { return kind === 'strength' ? 'strength' : kind === 'cardio' ? 'cardio' : 'recovery'; }
 function uid() { return globalThis.crypto?.randomUUID?.() || `form-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
-const fresh = () => ({version:1, sessions:[], draft:null, timer:null, lastBackup:null, wellness:normalizeWellness(), coach:normalizeCoach()});
+const fresh = () => ({version:1, sessions:[], draft:null, timer:null, lastBackup:null, wellness:normalizeWellness(), coach:normalizeCoach(), schedule:{}});
 let state = fresh(), db, saveQueue = Promise.resolve();
 let view = 'today', weekOffset = 0, selectedDate = effectiveToday(), detailId = null, modalName = null;
 let toastTimeout, lastFocus, audioContext, celebration='';
@@ -203,7 +204,7 @@ function renderPlan() {
     <div class="card-heading"><h2>${esc(formatDate(start,{day:'numeric',month:'short'}))} – ${esc(formatDate(end,{day:'numeric',month:'short',year:'numeric'}))}</h2>
     <div class="week-controls"><button class="icon-button" data-action="week-prev" aria-label="Vorherige Woche" ${weekOffset<=0?'disabled':''}>${icon('left')}</button>
     <button class="icon-button" data-action="week-next" aria-label="Nächste Woche" ${weekOffset>=52?'disabled':''}>${icon('right')}</button></div></div>
-    <div class="plan-list">${rows}</div>${detail}`);
+    <div class="plan-list">${rows}</div>${detail}${studioSwapCard(selectedDate)}`);
 }
 function warmupGuide() {
   return `<details class="warmup-guide"><summary>Aufwärmen · 4 Minuten</summary>
@@ -306,6 +307,8 @@ function renderSession() {
   const finished=item.sets.length>=item.setsTarget;
   const opts=[...new Set([item.baseId,...FORM_EXERCISES[item.baseId].alternatives,item.id])]
     .filter(id=>id===item.id||coachCanUse(id));
+  const showLoad=['row','floor','squat','shoulder','hinge','lateral','pull'].includes(item.id)||!!load;
+  const showBand=ex.equipment==='band'||item.id==='pull'||!!band;
   const count=d.items.filter(i=>i.sets.length>=i.setsTarget).length;
   const panel=`<section class="card stack">
     <div><p class="exercise-number">Übung ${d.index+1} von ${d.items.length}</p>
@@ -318,6 +321,9 @@ function renderSession() {
       <select data-change="alternative" ${item.sets.length?'disabled':''}>
       ${opts.map(id=>`<option value="${id}" ${id===item.id?'selected':''}>${esc(FORM_EXERCISES[id].name)}</option>`).join('')}</select>
     </label>
+    ${CP()&&!item.sets.length&&(item.id!==item.baseId||state.coach.preferences?.[item.baseId])?
+      `<button class="text-button" data-action="prefer-exercise">${state.coach.preferences?.[item.baseId]===item.id?'Als Standard gespeichert':'Als Standard merken'}</button>`:''}
+    ${studioPreviousCard(item,d)}
     <div class="notice">${esc(rec.message)}</div>
     ${coachLoadContext(item.id)?`<p class="subtle">${esc(coachLoadContext(item.id))}</p>`:''}
     ${item.sets.map((s,i)=>`<div class="set-row"><span>Satz ${i+1} · ${s.value} ${ex.mode==='seconds'?'s':'Wdh.'}${s.load?' · '+esc(s.load)+' kg':''}${s.band?' · '+esc(s.band):''}</span>
@@ -327,9 +333,9 @@ function renderSession() {
     `<form id="set-form" class="stack">
       <h3>Satz ${item.sets.length+1} eintragen</h3>
       <label class="field">${ex.mode==='seconds'?'Dauer in Sekunden':'Wiederholungen'}<input name="value" data-pending="value" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${esc(value)}"></label>
-      <div class="grid-two">
-      <label class="field">${item.id==='pull'?'Zusatzgewicht (kg)':'Hantelgewicht je Hantel (kg)'}<input name="load" data-pending="load" type="number" inputmode="decimal" min="0" max="500" step="0.1" value="${esc(load)}" placeholder="Optional"></label>
-      <label class="field">Bandstärke<input name="band" data-pending="band" maxlength="40" value="${esc(band)}" placeholder="Optional"></label></div>
+      ${showLoad||showBand?`<div class="${showLoad&&showBand?'grid-two':'stack'}">
+      ${showLoad?`<label class="field">${item.id==='pull'?'Zusatzgewicht (kg)':'Hantelgewicht je Hantel (kg)'}<input name="load" data-pending="load" type="number" inputmode="decimal" min="0" max="500" step="0.1" value="${esc(load)}" placeholder="Optional"></label>`:''}
+      ${showBand?`<label class="field">${item.id==='pull'?'Bandhilfe (optional)':'Bandstärke'}<input name="band" data-pending="band" maxlength="40" value="${esc(band)}" placeholder="Optional"></label>`:''}</div>`:''}
       <label class="field">Wie schwer war der Satz?
       <select name="effort" data-pending="effort">
         ${[['unknown','Nicht bewertet'],['reserve','2+ Wiederholungen übrig'],['hard','0–1 Wiederholung übrig'],['pain','Schmerz / abgebrochen']].map(([v,l])=>`<option value="${v}" ${v===effort?'selected':''}>${l}</option>`).join('')}
@@ -345,6 +351,10 @@ function renderSession() {
         <span class="index-badge ${it.sets.length>=it.setsTarget?'done':''}">${it.sets.length>=it.setsTarget?'✓':i+1}</span>${esc(FORM_EXERCISES[it.id].name)}</button>`).join('')}</div>
       ${!d.items.some(i=>i.sets.length)?`<label class="field">Umfang<select data-change="extended"><option value="short" ${d.short?'selected':''}>Kurzversion · 10–15 Min.</option><option value="core" ${!d.short&&!d.extended?'selected':''}>Kernplan · 20 Min.</option><option value="extended" ${d.extended?'selected':''}>Mit Zusatz · 30 Min.</option></select></label>`:''}
       ${warmupGuide()}
+      <label class="field">Gesamte Einheit anstrengend? (optional)
+        <select data-change="session-effort"><option value="">Nicht bewertet</option>
+          ${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${d.sessionEffort===n?'selected':''}>${n} / 10${n===1?' · sehr leicht':n===10?' · maximal':''}</option>`).join('')}
+        </select></label>
       <p class="subtle">Bei Schmerzen die Übung beenden.</p>
       <div class="actions"><button class="secondary" data-action="finish-strength">Einheit beenden</button>
       <button class="text-button" data-action="leave-session">Später fortsetzen</button></div>
@@ -458,7 +468,8 @@ function renderDetail() {
   shell(`${heading(`${formatDate(s.date)}${s.preview?' · Test':''}`,name)}
     ${celebration?`<section class="w-highlight w-celebrate">${icon('trophy')} <strong>${esc(celebration)}</strong></section>`:''}
     <section class="card stack">
-      <span class="pill">${s.complete?'Gespeichert':'Teilweise abgeschlossen'}</span>${content}
+      <span class="pill">${s.complete?'Gespeichert':'Teilweise abgeschlossen'}</span>
+      ${s.sessionEffort?`<p class="subtle">Anstrengung der Einheit · ${s.sessionEffort}/10</p>`:''}${content}
       ${s.notes?`<p class="subtle">${esc(s.notes)}</p>`:''}
       <div class="actions"><button class="primary" data-action="edit-session">Eintrag bearbeiten</button>
       <button class="secondary" data-action="nav" data-view="history">Zum Verlauf</button>
@@ -493,7 +504,7 @@ function renderSettings() {
     ${wReminderCard()}
     <section class="card stack"><h2>Form auf dem iPhone</h2>
       <p class="subtle">Öffne die veröffentlichte App in Safari, tippe auf Teilen und anschließend auf „Zum Home-Bildschirm“. Öffne sie einmal online, bevor du sie offline nutzt.</p>
-      <p class="subtle">Form · Version 3.0</p>
+      <p class="subtle">Form · Version 4.0</p>
     </section></div>`);
 }
 function render() {
@@ -703,6 +714,7 @@ function normalizeRecord(raw, draft=false) {
   if (r.kind==='strength') {
     if (!Object.hasOwn(FORM_PLANS,raw.plan)) throw new Error('Ungültiger Trainingsplan');
     r.plan=raw.plan; r.short=raw.short===true; r.extended=!r.short && raw.extended===true;
+    if (Number.isInteger(raw.sessionEffort)&&raw.sessionEffort>=1&&raw.sessionEffort<=10) r.sessionEffort=raw.sessionEffort;
     const original=raw.planVersion===3?coachPlanItems(r.plan,r.short,r.extended):plannedItems(r.plan,r.short,r.extended);
     if (raw.planVersion===3) {
       r.planVersion=3;
@@ -742,7 +754,7 @@ function normalizeTimer(t) {
   const number=(x,min,max)=>Number.isInteger(Number(x)) && Number(x)>=min && Number(x)<=max;
   if (!number(t.work,5,3600)||!number(t.rest,0,3600)||!number(t.rounds,1,100)||!number(t.round,1,Number(t.rounds))) return null;
   if (!Number.isFinite(Number(t.end)) || !number(t.remaining,0,3600)) return null;
-  return {label:['Satzpause','Dehnen','Intervall'].includes(t.label)?t.label:'Timer',
+  return {label:['Satzpause','Dehnen','Intervall','Aufwärmen'].includes(t.label)?t.label:'Timer',
     work:Number(t.work),rest:Number(t.rest),rounds:Number(t.rounds),round:Number(t.round),
     phase:t.phase==='rest'?'rest':'work',remaining:Number(t.remaining),end:Number(t.end),
     running:t.running===true,done:t.done===true};
@@ -751,7 +763,7 @@ function normalizeState(raw) {
   if (!raw || raw.version!==1 || !Array.isArray(raw.sessions) || raw.sessions.length>10000) throw new Error('Unbekanntes Backup-Format');
   const sessions=raw.sessions.map(s=>normalizeRecord(s));
   if (new Set(sessions.map(s=>s.id)).size!==sessions.length) throw new Error('Doppelte Einträge');
-  return {version:1,sessions,draft:raw.draft?normalizeRecord(raw.draft,true):null,timer:normalizeTimer(raw.timer),wellness:normalizeWellness(raw.wellness),coach:normalizeCoach(raw.coach),
+  return {version:1,sessions,draft:raw.draft?normalizeRecord(raw.draft,true):null,timer:normalizeTimer(raw.timer),wellness:normalizeWellness(raw.wellness),coach:normalizeCoach(raw.coach),schedule:studioSchedule(raw.schedule),
     lastBackup:typeof raw.lastBackup==='string' && !Number.isNaN(Date.parse(raw.lastBackup))?raw.lastBackup:null};
 }
 async function exportBackup() {
@@ -811,6 +823,10 @@ document.addEventListener('click', event => {
   if (action==='exercise' && d?.kind==='strength') {
     d.index=clamp(Number(button.dataset.index)||0,0,d.items.length-1); d.pending={}; persist(); render(); return;
   }
+  if (action==='prefer-exercise'&&d?.kind==='strength') {
+    const item=d.items[d.index]; if (!item.sets.length) coachRemember(item.baseId,item.id); return;
+  }
+  if (action==='copy-set') { studioCopySet(); return; }
   if (action==='remove-set' && d?.kind==='strength') {
     d.items[d.index].sets.splice(Number(button.dataset.index),1); d.pending={}; persist(); render(); return;
   }
@@ -844,6 +860,9 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('submit', event => {
   const form=event.target;
+  if (form.dataset.studioForm==='swap') {
+    event.preventDefault(); const data=new FormData(form); studioSwap(String(data.get('date')),String(data.get('other'))); return;
+  }
   if (!['set-form','movement-form','timer-form'].includes(form.id)) return;
   event.preventDefault();
   if (form.id==='set-form') saveSet(form);
@@ -861,6 +880,10 @@ document.addEventListener('input', event=>capturePending(event.target));
 document.addEventListener('change', event=>{
   const target=event.target, change=target.dataset.change, d=state.draft;
   if (target.id==='import-file') { importBackup(target.files[0]); target.value=''; return; }
+  if (change==='session-effort' && d?.kind==='strength') {
+    const n=Number(target.value); if (n>=1&&n<=10) d.sessionEffort=n; else delete d.sessionEffort;
+    persist(); return;
+  }
   if (change==='movement-duration' && d && d.kind!=='strength') {
     const n=Number(target.value);
     if ([10,15,20,25,30].includes(n)) { d.minutes=n; d.pending={...d.pending,minutes:String(n)}; persist(); render(); }

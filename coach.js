@@ -20,7 +20,21 @@ function normalizeCoach(raw={}) {
   }
   const checks=Array.isArray(raw?.checks)?raw.checks.filter(x=>x&&validDate(x.date)&&['good','tired','pain'].includes(x.state))
     .slice(-366).map(x=>({date:x.date,state:x.state})):[];
-  return {profile,checks};
+  const preferences={};
+  if (raw?.preferences && typeof raw.preferences==='object') for (const [base,id] of Object.entries(raw.preferences)) {
+    if (coachPreferenceAllowed(base,id) && base!==id) preferences[base]=id;
+  }
+  return {profile,checks,preferences};
+}
+function coachPreferenceAllowed(base,id) {
+  return typeof base==='string' && typeof id==='string' && Object.hasOwn(FORM_EXERCISES,base) &&
+    (base===id || FORM_EXERCISES[base].alternatives.includes(id));
+}
+function coachRemember(base,id) {
+  if (!CP() || !coachPreferenceAllowed(base,id) || !coachCanUse(id)) return;
+  state.coach.preferences ||= {};
+  if (base===id) delete state.coach.preferences[base]; else state.coach.preferences[base]=id;
+  persist(); render(); toast('Übungspräferenz gespeichert.');
 }
 const CP=()=>state.coach?.profile||null;
 function coachReadiness(date=localDate()) {
@@ -83,6 +97,10 @@ function coachStrengthHistory() {
   return state.sessions.filter(s=>!s.preview&&s.complete&&s.kind==='strength'&&s.date<=localDate())
     .sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated);
 }
+function coachPainRecently(id,date=localDate()) {
+  return state.sessions.some(s=>!s.preview&&s.kind==='strength'&&dayDiff(date,s.date)>=0&&dayDiff(date,s.date)<=7&&
+    s.items.some(i=>i.id===id&&i.sets.some(t=>t.effort==='pain')));
+}
 function coachPrescription(plan,short=false,extended=false,date=localDate()) {
   const p=CP(), base=p?coachPlanItems(plan,short,extended):plannedItems(plan,short,extended);
   if (!p) return base.map(([id,n])=>({baseId:id,id,setsTarget:n}));
@@ -91,8 +109,11 @@ function coachPrescription(plan,short=false,extended=false,date=localDate()) {
     s.items.some(i=>i.sets.some(t=>t.effort==='pain')));
   const familiar=p.level==='trained' && history.length>=2 && !recentPain;
   return base.map(([baseId,n],i)=>{
-    const id=coachPick(baseId,p);
-    const earned=history.length>=2&&!recentPain&&history.slice(0,2).every(s=>
+    const preferred=state.coach?.preferences?.[baseId];
+    const first=preferred&&coachPreferenceAllowed(baseId,preferred)&&coachCanUse(preferred)?preferred:coachPick(baseId,p);
+    const id=coachPainRecently(first,date)?
+      [first,baseId,...FORM_EXERCISES[baseId].alternatives].find(x=>coachCanUse(x)&&!coachPainRecently(x,date))||first:first;
+    const earned=history.length>=2&&!recentPain&&history.slice(0,2).every(s=>!(s.sessionEffort>=9)&&
       s.items.every(it=>it.sets.every(t=>t.effort==='reserve')));
     let setsTarget=(p.minutes>=25 && i===0 && (familiar||earned))?n:Math.min(n,2);
     if (ready==='tired') setsTarget=Math.min(setsTarget,2);
@@ -153,6 +174,9 @@ function coachSuggestion(item,draft) {
   const meets=s=>s.sets.length>=item.setsTarget&&s.sets.every(x=>x.effort==='reserve'&&x.value>=ex.target[1]&&
     (x.load||'')===(t.load||'')&&(x.band||'')===(t.band||''));
   const previousSession=history.find(s=>s.items.some(i=>i.id===item.id&&i.sets.length));
+  if (previousSession?.sessionEffort>=9) {
+    result.message+=' Die letzte Einheit war sehr anstrengend. Belastung zunächst beibehalten oder reduzieren.'; return result;
+  }
   const kg=coachBodyWeight();
   if (['pull','push','incline','wallPush'].includes(item.id)&&kg&&previousSession?.bodyWeight&&
       Math.abs(kg-previousSession.bodyWeight)/previousSession.bodyWeight>=.02) {
@@ -200,6 +224,14 @@ function coachCard() {
       ${ready==='pain'?'<p class="notice">Bei Schmerzen kein belastendes Training starten. Bei anhaltenden oder starken Beschwerden ärztlich abklären.</p>':ready==='tired'?'<p class="subtle">Heute wird der Umfang reduziert. Erholung ist ebenfalls sinnvoll.</p>':''}</div>`:''}
   </section>`;
 }
+function coachPreferencesCard() {
+  const entries=Object.entries(state.coach?.preferences||{}).filter(([base,id])=>coachPreferenceAllowed(base,id));
+  return `<section class="card stack"><h2>Bevorzugte Übungen</h2>
+    <p class="subtle">Wähle im Training eine Alternative und tippe auf „Als Standard merken“. Form nutzt sie für künftige Pläne, sofern dein Equipment passt.</p>
+    ${entries.length?entries.map(([base,id])=>`<div class="w-entry"><span><strong>${esc(FORM_EXERCISES[base].name)}</strong><small>Bevorzugt: ${esc(FORM_EXERCISES[id].name)}</small></span>
+      <button class="text-button" data-coach-action="forget" data-value="${esc(base)}">Zurücksetzen</button></div>`).join(''):'<p class="subtle">Noch keine Alternativen gemerkt.</p>'}
+  </section>`;
+}
 function renderCoach() {
   const p=CP(), g=p?.gear||{}, minutes=p?.minutes||20;
   const field=(label,name,value,min,max,step='1',required=false)=>`<label class="field">${esc(label)}
@@ -222,8 +254,9 @@ function renderCoach() {
         <button class="primary">Profil speichern</button>
       </form>
     </section>
+    ${p?coachPreferencesCard():''}
     <section class="card stack"><h2>So passt Form an</h2>
-      <p class="subtle">Die drei Krafttage bleiben über die Woche verteilt. Rücken, Brust und Schultern erhalten gezielte Übungen, Beine und Rumpf bleiben dabei. Form wählt verfügbare Übungen, begrenzt den Einstieg und schlägt Steigerungen anhand deiner Sätze und Reserve vor. Bei Müdigkeit bleibt der Umfang kleiner.</p>
+      <p class="subtle">Die drei Krafttage bleiben über die Woche verteilt. Rücken, Brust und Schultern erhalten gezielte Übungen, Beine und Rumpf bleiben dabei. Form wählt verfügbare Übungen, begrenzt den Einstieg und schlägt Steigerungen anhand deiner Sätze und Reserve vor. Bei Müdigkeit bleibt der Umfang kleiner. Nach einer Schmerzmeldung kann Form eine verfügbare Alternative wählen. Anhaltende Beschwerden fachlich abklären.</p>
       <p class="subtle">Dein letztes eingetragenes Körpergewicht wird für Klimmzüge und relative Belastungsänderungen berücksichtigt. Größe dient als Orientierung für die Übungsausführung. Daraus allein lassen sich keine sicheren Hantelgewichte oder die richtige Bewegungstiefe ableiten. Passe Bewegungsumfang und Last an deine Technik an.</p>
       ${p?`<div class="w-highlight"><strong>Dein Profil</strong><p>${esc(coachReason())}</p></div>`:''}
       <button class="secondary" data-action="nav" data-view="plan">Zum Wochenplan</button>
@@ -232,6 +265,9 @@ function renderCoach() {
 }
 document.addEventListener('click',event=>{
   const b=event.target.closest('[data-coach-action]'); if (!b) return;
+  if (b.dataset.coachAction==='forget'&&CP()) {
+    delete state.coach.preferences[b.dataset.value]; persist(); render(); toast('Standard wiederhergestellt.'); return;
+  }
   if (b.dataset.coachAction==='check'&&CP()&&['good','tired','pain'].includes(b.dataset.value)) {
     const date=localDate(); state.coach.checks=state.coach.checks.filter(x=>x.date!==date);
     state.coach.checks.push({date,state:b.dataset.value}); persist(); render(); toast('Tagesform gespeichert.');

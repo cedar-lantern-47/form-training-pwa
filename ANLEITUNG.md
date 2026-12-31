@@ -2,6 +2,14 @@
 
 Form ist eine kostenlose Web-App für Training, Ernährung und Fortschritt. Die App-Dateien liegen auf dem Webserver. Deine Einträge werden im lokalen Speicher der Web-App abgelegt. Es gibt keinen Form-Login und keine Verbindung zu Fitness- oder Ernährungsdiensten.
 
+## Neu in Form 4
+
+- Unter „Plan“ kannst du zwei noch freie Tage derselben Trainingswoche tauschen. Bereits eingetragene Tage und laufende Einheiten bleiben unverändert. Achte auf Erholung zwischen Krafttagen.
+- Optional kannst du bei Krafttraining die Anstrengung der gesamten Einheit von 1 bis 10 angeben. Sehr anstrengende Einheiten führen zu vorsichtigeren Steigerungsvorschlägen.
+- Beim Krafttraining erscheinen die Satzwerte der letzten Einheit. Mit „Satzwerte als Vorlage übernehmen“ füllst du die Eingabefelder aus. Prüfe sie vor dem Speichern.
+- Wähle vor dem ersten Satz eine Alternative und tippe bei eingerichtetem Profil auf „Als Standard merken“. Unter „Form Coach“ kannst du die Präferenz zurücksetzen.
+- Unter „Fortschritt“ siehst du die protokollierten Sätze nach Hauptmuskelgruppe und einen Verlauf für jede protokollierte Übung. Vergleiche bei Wiederholungen möglichst ähnliche Lasten und Bandhilfen.
+
 ## Neu in Form Studio
 
 Form passt Übungen und Umfang lokal an dein Profil, dein Equipment, deine Tagesform und deine protokollierten Sätze an. Das ist eine regelbasierte Trainingsplanung. Es werden keine Trainingsdaten an einen Coach-Dienst gesendet.

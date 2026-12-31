@@ -247,6 +247,8 @@ function renderProgress() {
       ${measures.map(x=>`<div class="w-entry"><div><strong>${esc(formatDate(x.date))}</strong><small>${x.weight!==null?wFmt(x.weight,1)+' kg':''} ${x.waist!==null?' · '+wFmt(x.waist,1)+' cm':''}</small></div>
         ${wButton('delete-measure','Löschen',x.id,'text-button')}</div>`).join('')}
     </section>
+    ${studioVolumeCard()}
+    ${studioExerciseCard()}
     <section class="card stack"><h2>Bestleistungen</h2><p class="subtle">Höchste eingetragene Wiederholungszahl oder Dauer und höchstes Gewicht je Übung. Die Werte können aus unterschiedlichen Sätzen stammen.</p>
       ${bests||'<p class="empty">Noch keine Kraftwerte.</p>'}${cardio}</section>
     <section class="card stack"><h2>Fortschrittsfotos</h2><p class="subtle">Optional. Fotos bleiben im lokalen App-Speicher und sind im Backup enthalten. Maximal 30 Fotos, verkleinert gespeichert.</p>

@@ -103,3 +103,12 @@ input,select,textarea { background:#111d21; border-color:#34464a; }
 .warmup-guide summary { cursor:pointer; font-weight:650; color:#d5e7db; }
 .warmup-guide ol { padding-left:22px; color:var(--muted); line-height:1.55; }
 .warmup-guide .subtle { margin-top:9px; }
+
+.studio-swap summary { cursor:pointer; font-weight:700; color:var(--text); }
+.studio-swap details > p,.studio-swap form { margin-top:12px; }
+.studio-volume { display:grid; gap:13px; }
+.studio-volume-row { display:grid; gap:6px; }
+.studio-volume-row > div:first-child { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.studio-volume-row span,.studio-volume-row small { color:var(--muted); font-size:.8rem; }
+.studio-previous { padding:13px 15px; border:1px solid #40534b; border-radius:14px; background:#1b2c28; display:grid; gap:4px; }
+.studio-previous .text-button { justify-self:start; }
